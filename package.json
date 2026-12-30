@@ -1,0 +1,18 @@
+{
+  "name": "e-waste-journey-tracker",
+  "version": "1.0.0",
+  "description": "Blockchain-Based E-Waste Journey Tracker & Forensics Platform",
+  "private": true,
+  "scripts": {
+    "start": "START-BLOCKCHAIN-CP.bat",
+    "dev": "START-BLOCKCHAIN-CP.bat",
+    "stop": "STOP-BLOCKCHAIN-CP.bat",
+    "test": "npm run test:all",
+    "test:unit": "npm run test:unit --prefix backend",
+    "test:integration": "npm run test:integration --prefix backend",
+    "test:blockchain-live": "npm run test:blockchain-live --prefix backend",
+    "test:e2e": "npm run test:e2e --prefix frontend",
+    "test:all": "node scripts/run-all-tests.js",
+    "build:frontend": "npm run build --prefix frontend"
+  }
+}

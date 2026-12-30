@@ -1,0 +1,43 @@
+# Node dependencies
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Production build outputs
+dist/
+build/
+.output/
+
+# Environment files
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Hardhat / Blockchain build files
+artifacts/
+cache/
+typechain/
+typechain-types/
+
+# IDE & Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Logs and scratch
+logs/
+*.log
+*.key
+scratch/
+.local-run/
+.local-storage/
+demo-password.txt
+frontend/playwright-report/
+frontend/test-results/
