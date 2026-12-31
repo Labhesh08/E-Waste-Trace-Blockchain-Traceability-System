@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { Button } from './ui/Button';
 import { Badge } from './ui/Badge';
+import { Wordmark } from './Wordmark';
 import { useAuth } from '../context/AuthContext';
 import { getRoleDashboardPath } from '../lib/routes';
 import { QrScannerModal } from './QrScannerModal';
@@ -285,12 +286,7 @@ export function DashboardLayout({ children, currentRole, title, subtitle, action
           >
             <Menu className="h-5 w-5" />
           </button>
-          <div className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded bg-[#087F8C] text-white">
-              <ShieldCheck className="h-4 w-4" />
-            </div>
-            <span className="font-bold text-sm text-white tracking-tight">E-WASTE TRACE</span>
-          </div>
+          <Wordmark tone="light" compact />
         </div>
         <span className="text-[11px] font-mono uppercase px-2 py-0.5 rounded bg-white/15 text-[#E4F1F2] font-semibold">
           {effectiveRole}
@@ -311,18 +307,8 @@ export function DashboardLayout({ children, currentRole, title, subtitle, action
       }`}>
         {/* Logo / Header */}
         <div className="flex items-center justify-between pb-3.5 border-b border-white/15">
-          <Link to={getRoleDashboardPath(effectiveRole)} className="flex items-center gap-2.5 group">
-            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-[#087F8C] text-white border border-white/15">
-              <ShieldCheck className="h-4 w-4" />
-            </div>
-            <div>
-              <div className="font-extrabold text-sm tracking-tight text-white leading-tight">
-                E-WASTE <span className="text-[#9EDDE3]">TRACE</span>
-              </div>
-              <div className="text-[10px] text-[#C8E4E7] font-medium uppercase tracking-wider">
-                Operational Ledger
-              </div>
-            </div>
+          <Link to={getRoleDashboardPath(effectiveRole)} className="flex items-center">
+            <Wordmark tone="light" compact subtitle="Operations" />
           </Link>
           <button
             onClick={() => setSidebarOpen(false)}
@@ -402,14 +388,20 @@ export function DashboardLayout({ children, currentRole, title, subtitle, action
         {/* Enterprise Top Header */}
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-6 shadow-xs">
           {/* Breadcrumbs / Context */}
-          <div className="flex items-center gap-2 text-xs text-slate-500">
-            <Link to="/dashboard" className="hover:text-slate-900 font-medium">Enterprise Platform</Link>
-            <ChevronRight className="h-3 w-3 text-slate-300" />
-            <span className="font-semibold text-slate-900 capitalize">{effectiveRole} Workspace</span>
+          <div className="flex items-center gap-1.5 sm:gap-2 text-xs text-slate-500 min-w-0">
+            <Link to="/dashboard" className="hidden sm:inline hover:text-slate-900 font-medium shrink-0">
+              Enterprise Platform
+            </Link>
+            <ChevronRight className="hidden sm:inline h-3 w-3 text-slate-300 shrink-0" />
+            <span className="font-semibold text-slate-900 capitalize truncate">
+              {effectiveRole} Workspace
+            </span>
             {title && (
               <>
-                <ChevronRight className="h-3 w-3 text-slate-300" />
-                <span className="text-slate-700 font-semibold truncate max-w-[200px]">{title}</span>
+                <ChevronRight className="hidden md:inline h-3 w-3 text-slate-300 shrink-0" />
+                <span className="hidden md:inline text-slate-700 font-semibold truncate max-w-[220px]">
+                  {title}
+                </span>
               </>
             )}
           </div>

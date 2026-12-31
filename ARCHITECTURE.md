@@ -1,68 +1,50 @@
-# Architecture
+# Architecture — E-Waste Trace
 
-Updated: 2026-12-28
+Updated: 2026-12-31.
 
-This describes the repository as it currently exists. It separates code that is present from behavior that has been proven against real infrastructure.
-
-## Runtime shape
+## Runtime Architecture
 
 ```mermaid
 flowchart LR
-  U[Browser] --> F[React and Vite]
-  F -->|HTTP / JSON| A[Express API]
-  A --> D[(PostgreSQL)]
-  A -->|ethers.js RPC| C[EWasteTracker contract]
-  A -. incomplete .-> O[Durable outbox and worker]
-  A -. incomplete .-> E[Protected evidence storage]
+  U["Browser (Desktop / Tablet / Mobile)"] --> F["React 19 + Vite (Port 5188)"]
+  F -->|JSON + HttpOnly JWT| A["Express API (Port 5088)"]
+  A --> D[("PostgreSQL 18.7 (Port 5432)")]
+  A --> O["Durable Outbox Table + Worker"]
+  O -->|ethers.js RPC| C["EWasteTracker.sol (Local Hardhat Port 8588)"]
+  A --> E["Private Local Evidence Storage (.local-storage/evidence)"]
 ```
 
-- **Frontend:** React, Vite, React Router, Tailwind, Axios, forms, QR generation and scanning.
-- **Backend:** Node.js ES modules, Express, PostgreSQL via `pg`, bcrypt, JWT, ethers.js.
-- **Contract:** Solidity `EWasteTracker`, built and tested with Hardhat.
-- **Database:** ordered SQL migrations in `database/migrations/`.
+- **Frontend:** React 19, Vite (`strictPort: true`), React Router 7, Tailwind CSS, Zod, `qrcode`, `html5-qrcode`, zero-dependency SVG/CSS animations (`HeroTraceVisual`, `JourneySequence`, `ProofPipeline`, `MaterialFlow`) and scroll reveals (`Reveal.jsx`) with `prefers-reduced-motion`.
+- **Backend:** Node.js ES modules, Express, `pg`, `bcryptjs`, `jsonwebtoken`, `helmet`, `express-rate-limit`, `ethers.js`.
+- **Database:** 13 ordered migrations (`001`–`013`), transactional `FOR UPDATE OF <table>` locking, `blockchain_outbox`, `evidence_attachments`, and user-organization links (`users.collection_center_id`, `users.recycler_id`).
+- **Smart Contract:** Solidity `EWasteTracker.sol` (9 functions, role-gated `ANCHOR_ROLE`, duplicate prevention, emergency pause).
 
-The backend is organized by route module and shared services. Many route modules still mix validation, authorization, SQL, response shaping, and fixture fallback logic. Dedicated repositories, controllers, and a complete lifecycle domain layer are not yet present.
-
-## Request flow
-
-1. Express applies security headers, CORS/origin checks, body limits, and cookie parsing.
-2. A normal API request checks PostgreSQL availability. If the URL is absent or a `SELECT 1` fails at request entry, the API returns `503`.
-3. Protected routes verify the JWT. In normal runtime, the middleware reloads the active user and current role from PostgreSQL.
-4. Route modules execute SQL and return API responses. Several route modules still contain in-memory fixture branches used by the fixture-backed test suite. A complete audit of behavior after a database disconnect that occurs after the request-entry check is still required.
-
-Health endpoints are useful diagnostics. A healthy HTTP process alone does not show that PostgreSQL or the chain is available.
-
-## Data and trust boundaries
-
-PostgreSQL is the intended authoritative store for personal and operational records. The contract can retain item/event identifiers and cryptographic digests. The blockchain is an integrity witness for submitted data; it cannot prove that a physical-world action happened.
-
-Canonical event hashing is versioned and deterministic. The public verification path compares an event's item, type, and digest with the contract proof when both are available. Blockchain submission is currently initiated from request/service paths. A durable outbox, worker, confirmation reconciliation, and restart-safe retry process remain incomplete.
-
-## Main API modules
+## API Modules (`78` endpoints across `12` route modules)
 
 | Prefix | Responsibility |
 |---|---|
-| `/api/auth` | Registration, login, logout, and current session |
-| `/api/ewaste` | Device records, public tracking, QR, and verification |
-| `/api/pickup-requests` | Pickup request views |
-| `/api/collection` | Collection assignments and milestones |
-| `/api/transport` | Shipments and transport milestones |
-| `/api/recycler` | Inspection, dismantling, recovery, and certificate routes |
-| `/api/authority` | Alerts, investigations, and audit endpoints |
-| `/api/complaints` | Complaint workflow |
-| `/api/blockchain` | Chain status and event proof operations |
-| `/api/public` | Public tracking and certificate lookup |
+| `/api/auth` | Registration (consumer only), login, logout, session check (`/me`) |
+| `/api/ewaste` | Device registration, ownership-scoped inventory, QR token rotation, live-verified `GET /:id` |
+| `/api/pickup-requests` | Consumer pickup request listings |
+| `/api/collection` | Collector assignment, scheduling, doorstep confirmation, hub intake |
+| `/api/transport` | Shipment manifests, dispatch, delivery confirmation |
+| `/api/recycler` | Facility intake, inspection, dismantling, mass-balance recovery, certificate issuance |
+| `/api/authority` | Independent platform complaint oversight, investigation cases, alerts, audit trail |
+| `/api/complaints` | Consumer complaint submission, evidence requests, recycler response, resolution |
+| `/api/evidence` | Multipart upload, magic-byte check, SHA-256 hash, authorized download, `409` tamper detection |
+| `/api/blockchain` | Node status, live receipt verification (`GET /transactions`, `GET /events/:eventId`), outbox admin |
+| `/api/admin` | Admin-only user management, account status (last-admin `409` guard), organization onboarding |
+| `/api/public` | Zero-PII public tracking (with server-side address/name redaction) and live certificate lookup |
 
-Routes existing in source do not by themselves prove a complete persistent workflow. See [API.md](API.md) and [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md).
+## Shared Lifecycle State Machine
 
-## Verified and unverified boundaries
+`backend/src/domain/lifecycle.js` enforces the 9-stage core lifecycle matching `docs/PRD.md`, `LandingPage.jsx`, `TrackPage.jsx`, and `ItemDetailsPage.jsx`:
 
-Verified in the current local checks: frontend production build, fixture-backed backend tests, and contract unit tests. Not verified: live PostgreSQL workflows, database migrations against an isolated database, browser-driven end-to-end use, an actual local RPC deployment through the backend, transaction retry/reconciliation, and restart durability.
+`registered` → `pickup_requested` → `collected` → `in_transit` → `received_by_recycler` → `inspected` → `dismantled` → `materials_recovered` → `recycled`
 
-## Current engineering priorities
+## Trust Boundaries & Verification Policy
 
-1. Remove all runtime fixture paths and finish resource/organization authorization.
-2. Make lifecycle transitions transactional and persist every accepted event.
-3. Add a database-backed anchoring outbox, worker, confirmation handling, and reconciliation.
-4. Verify the lifecycle and UI against an isolated PostgreSQL instance and a disposable local chain.
-5. Complete evidence storage, certificate output/revocation, analytics, accessibility, and responsive review.
+- **PostgreSQL** is the authoritative record store for users, devices, custody transfers, complaints, evidence metadata, and certificates.
+- **On-chain proof verification** (`verifyTransactionReceipt`) queries the active RPC chain directly with bounded concurrency (`5`) and distinguishes `verified_on_chain`, `historical_receipt_missing`, `failed_on_chain`, `rpc_unavailable`, `pending`, and `not_submitted`.
+- **Zero-PII public projection:** `public.routes.js` applies an explicit field allowlist and redacts doorstep pickup addresses (`Pickup Location (Address Redacted)`) and collector names on public responses.
+- **Blockchain limitation:** Proofs verify data integrity at anchoring time and **cannot** independently prove that a physical pickup, transport, or recycling step occurred.

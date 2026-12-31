@@ -30,11 +30,45 @@ function Get-ProjectProcess([string]$Name) {
   return $process
 }
 
+function Test-TcpPort([string]$HostName, [int]$Port, [int]$TimeoutMs = 400) {
+  $client = [System.Net.Sockets.TcpClient]::new()
+  try {
+    $iar = $client.BeginConnect($HostName, $Port, $null, $null)
+    if (-not $iar.AsyncWaitHandle.WaitOne($TimeoutMs, $false)) { return $false }
+    $client.EndConnect($iar)
+    return $true
+  } catch {
+    return $false
+  } finally {
+    $client.Dispose()
+  }
+}
+
+function Test-PidIsDescendantOf([int]$ChildPid, [int]$AncestorPid) {
+  $current = $ChildPid
+  for ($depth = 0; $depth -lt 6; $depth++) {
+    if ($current -eq $AncestorPid) { return $true }
+    $proc = Get-CimInstance Win32_Process -Filter ("ProcessId = {0}" -f $current) -ErrorAction SilentlyContinue
+    if (-not $proc -or -not $proc.ParentProcessId -or $proc.ParentProcessId -eq $current) { return $false }
+    $current = [int]$proc.ParentProcessId
+  }
+  return $false
+}
+
 function Assert-PortAvailableOrOwned([string]$Name, [int]$Port) {
   $listeners = Get-Listeners $Port
   if ($listeners.Count -eq 0) { return }
   $owned = Get-ProjectProcess $Name
-  if (-not $owned -or @($listeners | Where-Object { $_.OwningProcess -eq $owned.ProcessId }).Count -eq 0) {
+  $isOwned = $false
+  if ($owned) {
+    foreach ($l in $listeners) {
+      if (Test-PidIsDescendantOf ([int]$l.OwningProcess) ([int]$owned.ProcessId)) {
+        $isOwned = $true
+        break
+      }
+    }
+  }
+  if (-not $isOwned) {
     $owner = Get-Process -Id $listeners[0].OwningProcess -ErrorAction SilentlyContinue
     throw ("Port {0} is occupied by PID {1} ({2}). Left it untouched." -f $Port, $listeners[0].OwningProcess, $owner.ProcessName)
   }
@@ -90,7 +124,7 @@ try {
   Assert-PortAvailableOrOwned 'frontend' 5188
 
   # Ensure PostgreSQL 18.7 in WSL Ubuntu is awake and forwarded on 127.0.0.1:5432
-  if ((Get-Listeners 5432).Count -eq 0 -and (Get-Command wsl.exe -ErrorAction SilentlyContinue)) {
+  if (-not (Test-TcpPort '127.0.0.1' 5432) -and (Get-Command wsl.exe -ErrorAction SilentlyContinue)) {
     Write-Host '[START] Waking WSL Ubuntu keepalive so PostgreSQL is reachable on 127.0.0.1:5432.'
     $wslInfo = [System.Diagnostics.ProcessStartInfo]::new()
     $wslInfo.FileName = 'wsl.exe'
@@ -101,9 +135,9 @@ try {
     if ($wslProc) {
       [System.IO.File]::WriteAllText((Join-Path $RunDir 'wsl-pg.pid'), [string]$wslProc.Id)
     }
-    Wait-For { (Get-Listeners 5432).Count -gt 0 -or (Test-NetConnection -ComputerName '127.0.0.1' -Port 5432 -WarningAction SilentlyContinue).TcpTestSucceeded } 'WSL PostgreSQL on 127.0.0.1:5432'
+    Wait-For { Test-TcpPort '127.0.0.1' 5432 } 'WSL PostgreSQL on 127.0.0.1:5432'
     Write-Host '[READY] PostgreSQL is reachable on 127.0.0.1:5432.'
-  } elseif ((Get-Listeners 5432).Count -gt 0) {
+  } elseif (Test-TcpPort '127.0.0.1' 5432) {
     Write-Host '[REUSE] PostgreSQL is already listening on 127.0.0.1:5432.'
   }
 

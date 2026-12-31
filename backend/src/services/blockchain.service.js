@@ -130,6 +130,57 @@ class BlockchainService {
   }
 
   /**
+   * Independently verifies whether a recorded transaction hash actually exists
+   * and succeeded on the currently active RPC chain (never trusts DB flags alone).
+   *
+   * Returns one of:
+   * - 'verified_on_chain'
+   * - 'failed_on_chain'
+   * - 'historical_receipt_missing'
+   * - 'rpc_unavailable'
+   * - 'not_submitted'
+   */
+  async verifyTransactionReceipt(txHash) {
+    if (!txHash || typeof txHash !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(txHash)) {
+      return { status: 'not_submitted', blockNumber: null, contractAddress: null, contractMatch: null };
+    }
+
+    await this.init();
+    if (!this.provider) {
+      return { status: 'rpc_unavailable', blockNumber: null, contractAddress: null, contractMatch: null };
+    }
+
+    try {
+      const receipt = await Promise.race([
+        this.provider.getTransactionReceipt(txHash),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('RPC timeout')), 2000)),
+      ]);
+
+      if (!receipt) {
+        return {
+          status: 'historical_receipt_missing',
+          blockNumber: null,
+          contractAddress: null,
+          contractMatch: false,
+        };
+      }
+
+      const configuredContract = (process.env.BLOCKCHAIN_CONTRACT_ADDRESS || this.deployment?.contractAddress || '').toLowerCase();
+      const txTo = (receipt.to || '').toLowerCase();
+      const contractMatch = configuredContract ? txTo === configuredContract : null;
+
+      return {
+        status: receipt.status === 1 ? 'verified_on_chain' : 'failed_on_chain',
+        blockNumber: receipt.blockNumber != null ? Number(receipt.blockNumber) : null,
+        contractAddress: receipt.to || null,
+        contractMatch,
+      };
+    } catch {
+      return { status: 'rpc_unavailable', blockNumber: null, contractAddress: null, contractMatch: null };
+    }
+  }
+
+  /**
    * Health & connectivity status of blockchain node
    */
   async getStatus() {

@@ -1418,6 +1418,38 @@ router.get('/:id', authenticateToken, async (req, res, next) => {
         [item.id]
       );
 
+      // Verify actual on-chain receipts (bounded concurrency) instead of trusting DB flags alone
+      const blockchainSummary = {
+        totalEvents: eventsRes.rows.length,
+        verifiedOnChain: 0,
+        historicalReceiptMissing: 0,
+        failedOnChain: 0,
+        rpcUnavailable: 0,
+        pending: 0,
+        notSubmitted: 0,
+      };
+      const verifiedTimeline = await Promise.all(
+        eventsRes.rows.map(async (ev) => {
+          if (ev.blockchain_status === 'pending' && !ev.blockchain_transaction_hash) {
+            blockchainSummary.pending += 1;
+            return { ...ev, liveVerificationStatus: 'pending', liveBlockNumber: null, liveContractMatch: null };
+          }
+          const receipt = await blockchainService.verifyTransactionReceipt(ev.blockchain_transaction_hash);
+          if (receipt.status === 'verified_on_chain') blockchainSummary.verifiedOnChain += 1;
+          else if (receipt.status === 'historical_receipt_missing') blockchainSummary.historicalReceiptMissing += 1;
+          else if (receipt.status === 'failed_on_chain') blockchainSummary.failedOnChain += 1;
+          else if (receipt.status === 'rpc_unavailable') blockchainSummary.rpcUnavailable += 1;
+          else if (ev.blockchain_status === 'pending') blockchainSummary.pending += 1;
+          else blockchainSummary.notSubmitted += 1;
+          return {
+            ...ev,
+            liveVerificationStatus: receipt.status,
+            liveBlockNumber: receipt.blockNumber,
+            liveContractMatch: receipt.contractMatch,
+          };
+        })
+      );
+
       const pickup = pickupRes.rows[0] || null;
 
       const publicToken = item.public_tracking_token || item.waste_code;
@@ -1447,8 +1479,8 @@ router.get('/:id', authenticateToken, async (req, res, next) => {
           currentStatus: item.current_status,
           createdAt: item.created_at,
           updatedAt: item.updated_at,
-          blockchainVerified: false,
-          blockchainNotice: 'Blockchain verification available via decentralized smart contract proof',
+          blockchainVerified: blockchainSummary.verifiedOnChain > 0 && blockchainSummary.failedOnChain === 0,
+          blockchainSummary,
         },
         pickupRequest: pickup
           ? {
@@ -1461,7 +1493,8 @@ router.get('/:id', authenticateToken, async (req, res, next) => {
               createdAt: pickup.created_at,
             }
           : null,
-        timeline: eventsRes.rows,
+        timeline: verifiedTimeline,
+        blockchainSummary,
       });
     } else {
       // In-memory test fixture fallback

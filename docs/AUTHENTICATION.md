@@ -74,7 +74,7 @@ Run the automated seed script to populate pre-verified test accounts:
 cd backend
 npm run migrate:seed
 ```
-This provisions the following test accounts (Password: `password123`):
+This provisions the following test accounts (Password: `<configured-local-test-password>`):
 - **Admin**: `auditor.cpcb@platform.example`
 - **Recycler Plant**: `spatel@ecotechrecyclers.example`
 - **Collector**: `vikram.collector@greenroute.example`
@@ -85,7 +85,7 @@ This provisions the following test accounts (Password: `password123`):
 In the Supabase SQL Editor, run:
 ```sql
 -- 1. Generate a bcrypt hash for the user password (e.g. using Node or openssl)
--- Hash for 'YourSecurePassword123' with 10 rounds:
+-- Generate a bcrypt hash (10 rounds) locally for your configured password:
 -- e.g. '$2a$10$...'
 
 -- 2. Insert the privileged user

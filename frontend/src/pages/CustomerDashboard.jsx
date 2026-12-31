@@ -1,27 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { 
-  Laptop, 
-  Smartphone, 
-  PlusCircle, 
-  QrCode, 
-  CheckCircle2, 
-  Clock, 
+import {
+  Laptop,
+  Smartphone,
+  PlusCircle,
   Truck,
   RotateCw,
-  Layers,
   ArrowRight,
   AlertCircle,
   PackageCheck,
-  Calendar,
+  Clock,
   ShieldAlert,
-  ShieldCheck,
-  FileText
 } from 'lucide-react';
 import { DashboardLayout } from '../components/DashboardLayout';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
-import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/Card';
 import { api } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 
@@ -46,12 +39,14 @@ export function CustomerDashboard() {
     try {
       const res = await api.get('/ewaste/dashboard-stats');
       if (res.data.success) {
-        setStats(res.data.stats || {
-          totalRegistered: 0,
-          awaitingPickup: 0,
-          inProcessing: 0,
-          completedRecycling: 0,
-        });
+        setStats(
+          res.data.stats || {
+            totalRegistered: 0,
+            awaitingPickup: 0,
+            inProcessing: 0,
+            completedRecycling: 0,
+          }
+        );
         setRecentItems(res.data.recentItems || []);
         setRecentUpdates(res.data.recentJourneyUpdates || []);
       }
@@ -70,250 +65,166 @@ export function CustomerDashboard() {
   const getStatusBadge = (status) => {
     switch (status) {
       case 'registered':
-        return <Badge variant="outline" className="border-blue-200 text-blue-700 bg-blue-50 font-medium">Registered</Badge>;
+        return <Badge variant="outline">Registered</Badge>;
       case 'pickup_requested':
-        return <Badge variant="outline" className="border-amber-200 text-amber-700 bg-amber-50 font-medium">Pickup Scheduled</Badge>;
+        return <Badge variant="amber">Pickup Requested</Badge>;
       case 'collected':
       case 'in_transit':
-        return <Badge variant="outline" className="border-cyan-200 text-cyan-700 bg-cyan-50 font-medium">In Transit</Badge>;
+        return <Badge variant="cyan">In Transit</Badge>;
       case 'received_by_recycler':
       case 'inspected':
       case 'dismantled':
       case 'materials_recovered':
-        return <Badge variant="outline" className="border-purple-200 text-purple-700 bg-purple-50 font-medium">At Recycler</Badge>;
+        return <Badge variant="teal">At Recycler</Badge>;
       case 'recycled':
-        return <Badge variant="emerald" className="font-medium">Recycled</Badge>;
+        return <Badge variant="emerald">Recycled</Badge>;
       default:
-        return <Badge variant="outline">{status}</Badge>;
+        return <Badge variant="outline">{status?.replace(/_/g, ' ')}</Badge>;
     }
   };
 
   return (
     <DashboardLayout
       currentRole="customer"
-      title="Customer Workspace"
-      subtitle={`Welcome back, ${user?.fullName || 'Valued User'}. Track your registered electronic assets through certified circular recycling.`}
+      title="Consumer Workspace"
+      subtitle={`Signed in as ${user?.fullName || 'Consumer'}. Register devices, request doorstep pickups, and open your device passports.`}
       actions={
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link to="/dashboard/customer/pickups">
+            <Button variant="outline" size="sm" className="gap-1.5 text-xs border-slate-300 text-[#164E57]">
+              <Truck className="h-3.5 w-3.5" />
+              <span>Pickups</span>
+            </Button>
+          </Link>
+          <Link to="/dashboard/customer/complaints">
+            <Button variant="outline" size="sm" className="gap-1.5 text-xs border-slate-300 text-[#164E57]">
+              <ShieldAlert className="h-3.5 w-3.5" />
+              <span>Complaints</span>
+            </Button>
+          </Link>
           <Button
             onClick={() => navigate('/dashboard/customer/register')}
             variant="default"
             size="sm"
-            className="gap-2 font-semibold shadow-xs"
+            className="gap-1.5 font-semibold text-xs bg-[#087F8C] hover:bg-[#164E57] text-white"
           >
-            <PlusCircle className="h-4 w-4" />
-            <span>Register New Device</span>
+            <PlusCircle className="h-3.5 w-3.5" />
+            <span>Register Device</span>
           </Button>
         </div>
       }
     >
-      {/* Quick Action Navigation Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <Link
-          to="/dashboard/customer/register"
-          className="flex items-center gap-3 p-3.5 rounded-xl border border-[#9ED0D5] bg-[#E4F1F2] hover:bg-[#D1E7E9] transition-all group shadow-xs"
-        >
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#087F8C] text-white group-hover:scale-105 transition-transform">
-            <PlusCircle className="h-5 w-5" />
-          </div>
-          <div>
-            <div className="text-xs font-bold text-[#172033] group-hover:text-[#087F8C] transition-colors">Register Device</div>
-            <div className="text-[11px] text-[#64748B]">Issue Digital Passport</div>
-          </div>
-        </Link>
-
-        <Link
-          to="/dashboard/customer/items"
-          className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 transition-all group shadow-xs"
-        >
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700 border border-blue-100 group-hover:scale-105 transition-transform">
-            <PackageCheck className="h-5 w-5" />
-          </div>
-          <div>
-            <div className="text-xs font-bold text-[#172033] group-hover:text-blue-700 transition-colors">My Devices</div>
-            <div className="text-[11px] text-[#64748B]">View all {stats.totalRegistered} items</div>
-          </div>
-        </Link>
-
-        <Link
-          to="/dashboard/customer/pickups"
-          className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 transition-all group shadow-xs"
-        >
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-700 border border-amber-100 group-hover:scale-105 transition-transform">
-            <Truck className="h-5 w-5" />
-          </div>
-          <div>
-            <div className="text-xs font-bold text-[#172033] group-hover:text-amber-700 transition-colors">Pickup Requests</div>
-            <div className="text-[11px] text-[#64748B]">{stats.awaitingPickup} pending pickup</div>
-          </div>
-        </Link>
-
-        <Link
-          to="/dashboard/customer/complaints"
-          className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 transition-all group shadow-xs"
-        >
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-rose-700 border border-rose-100 group-hover:scale-105 transition-transform">
-            <ShieldAlert className="h-5 w-5" />
-          </div>
-          <div>
-            <div className="text-xs font-bold text-[#172033] group-hover:text-rose-700 transition-colors">Complaints &amp; Audit</div>
-            <div className="text-[11px] text-[#64748B]">Dispute &amp; investigate</div>
-          </div>
-        </Link>
-      </div>
-
       {/* Error Banner with Retry */}
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 flex items-center justify-between text-rose-800 shadow-xs">
-          <div className="flex items-center gap-2.5">
-            <AlertCircle className="h-5 w-5 text-rose-600 shrink-0" />
-            <span className="text-sm font-medium">{error}</span>
+        <div className="rounded-sm border border-[#B94C45]/40 bg-[#FBECEB] px-4 py-3 flex items-center justify-between gap-3 text-[#B94C45] text-xs">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span className="font-medium">{error}</span>
           </div>
-          <Button onClick={fetchDashboardData} variant="outline" size="sm" className="gap-1.5 border-rose-300 text-rose-700 hover:bg-rose-100">
-            <RotateCw className="h-3.5 w-3.5" />
+          <Button onClick={fetchDashboardData} variant="outline" size="sm" className="h-7 gap-1 border-[#B94C45]/40 text-[#B94C45]">
+            <RotateCw className="h-3 w-3" />
             <span>Retry</span>
           </Button>
         </div>
       )}
 
-      {/* Real Statistics Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Metric 1: Total Registered */}
-        <Card className="bg-white border-slate-200 shadow-xs">
-          <CardContent className="p-5 flex items-center justify-between">
-            <div>
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
-                Total Registered
-              </span>
-              <div className="text-2xl sm:text-3xl font-extrabold text-[#172033] mt-1">
-                {loading ? <span className="animate-pulse">--</span> : stats.totalRegistered}
-              </div>
-              <p className="text-xs text-[#64748B] mt-1">Laptops, phones &amp; electronics</p>
-            </div>
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-blue-700 border border-blue-100">
-              <PackageCheck className="h-6 w-6" />
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Metric 2: Awaiting Pickup */}
-        <Card className="bg-white border-slate-200 shadow-xs">
-          <CardContent className="p-5 flex items-center justify-between">
-            <div>
-              <span className="text-xs font-semibold uppercase tracking-wider text-amber-700">
-                Awaiting Pickup
-              </span>
-              <div className="text-2xl sm:text-3xl font-extrabold text-[#172033] mt-1">
-                {loading ? <span className="animate-pulse">--</span> : stats.awaitingPickup}
-              </div>
-              <p className="text-xs text-[#64748B] mt-1">Pending doorstep collection</p>
-            </div>
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-50 text-amber-700 border border-amber-100">
-              <Truck className="h-6 w-6" />
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Metric 3: In Processing */}
-        <Card className="bg-white border-slate-200 shadow-xs">
-          <CardContent className="p-5 flex items-center justify-between">
-            <div>
-              <span className="text-xs font-semibold uppercase tracking-wider text-cyan-700">
-                In Custody Transit
-              </span>
-              <div className="text-2xl sm:text-3xl font-extrabold text-[#172033] mt-1">
-                {loading ? <span className="animate-pulse">--</span> : stats.inProcessing}
-              </div>
-              <p className="text-xs text-[#64748B] mt-1">Transit, triage &amp; dismantling</p>
-            </div>
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-cyan-50 text-cyan-700 border border-cyan-100">
-              <RotateCw className="h-6 w-6" />
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Metric 4: Completed Recycling */}
-        <Card className="bg-white border-slate-200 shadow-xs">
-          <CardContent className="p-5 flex items-center justify-between">
-            <div>
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#087F8C]">
-                Recycling Completed
-              </span>
-              <div className="text-2xl sm:text-3xl font-extrabold text-[#172033] mt-1">
-                {loading ? <span className="animate-pulse">--</span> : stats.completedRecycling}
-              </div>
-              <p className="text-xs text-[#64748B] mt-1">Verified circular recovery</p>
-            </div>
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#E4F1F2] text-[#087F8C] border border-[#C6DCE0]">
-              <CheckCircle2 className="h-6 w-6" />
-            </div>
-          </CardContent>
-        </Card>
+      {/* Compact Typographic Metrics Strip (replaces 8 stacked cards) */}
+      <div className="border-y border-[#CBD5E1] py-4 grid grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-0 lg:divide-x divide-[#CBD5E1]">
+        <div className="lg:pr-6">
+          <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#64748B] block">
+            Registered Devices
+          </span>
+          <div className="font-heading text-2xl font-bold text-[#164E57] mt-0.5 tabular-nums">
+            {loading ? '—' : stats.totalRegistered}
+          </div>
+        </div>
+        <div className="lg:px-6">
+          <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#9A6E14] block">
+            Awaiting Pickup
+          </span>
+          <div className="font-heading text-2xl font-bold text-[#164E57] mt-0.5 tabular-nums">
+            {loading ? '—' : stats.awaitingPickup}
+          </div>
+        </div>
+        <div className="lg:px-6">
+          <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#087F8C] block">
+            In Custody Transit
+          </span>
+          <div className="font-heading text-2xl font-bold text-[#164E57] mt-0.5 tabular-nums">
+            {loading ? '—' : stats.inProcessing}
+          </div>
+        </div>
+        <div className="lg:pl-6">
+          <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#087F8C] block">
+            Recycling Completed
+          </span>
+          <div className="font-heading text-2xl font-bold text-[#087F8C] mt-0.5 tabular-nums">
+            {loading ? '—' : stats.completedRecycling}
+          </div>
+        </div>
       </div>
 
-      {/* Main Content Area: Recent Items & Recent Journey Updates */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left Column (2 cols): Recent Items */}
-        <div className="lg:col-span-2 space-y-4">
-          <div className="flex items-center justify-between">
+      {/* Primary Operational Workspace: Devices List + Custody Activity Rail */}
+      <div className="grid grid-cols-1 lg:grid-cols-[1.65fr_1fr] gap-8 items-start">
+        {/* Left: Registered Devices (above the fold on laptop & desktop) */}
+        <section className="space-y-3">
+          <div className="flex items-end justify-between gap-4 pb-2 border-b border-[#CBD5E1]">
             <div>
-              <h2 className="text-base font-bold text-[#172033] flex items-center gap-2">
-                <PackageCheck className="h-5 w-5 text-[#087F8C]" />
-                <span>My Registered Items</span>
+              <h2 className="font-heading text-base font-bold text-[#164E57]">
+                My Registered Devices
               </h2>
-              <p className="text-xs text-[#64748B]">Your registered e-waste custody assets</p>
+              <p className="text-xs text-[#64748B]">
+                Select any device to inspect its custody timeline, QR passport, evidence, or certificate.
+              </p>
             </div>
             <Link
               to="/dashboard/customer/items"
-              className="text-xs font-semibold text-[#087F8C] hover:text-[#164E57] flex items-center gap-1"
+              className="text-xs font-semibold text-[#087F8C] hover:text-[#164E57] flex items-center gap-1 shrink-0"
             >
-              <span>View All</span>
+              <span>View all</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
 
           {loading ? (
-            <div className="p-8 text-center text-[#64748B] rounded-xl border border-slate-200 bg-white shadow-xs">
-              <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-[#087F8C] border-t-transparent mb-2" />
-              <p className="text-xs">Loading items...</p>
+            <div className="py-12 text-center text-xs text-[#64748B]">
+              <RotateCw className="h-5 w-5 animate-spin mx-auto text-[#087F8C] mb-2" />
+              Loading devices...
             </div>
           ) : recentItems.length === 0 ? (
-            <Card className="bg-white border-slate-200 text-center p-8 shadow-xs">
-              <div className="flex h-12 w-12 mx-auto items-center justify-center rounded-xl bg-slate-100 text-[#64748B] mb-3">
-                <PackageCheck className="h-6 w-6" />
-              </div>
-              <h3 className="text-sm font-bold text-[#172033]">No Registered E-Waste Items Yet</h3>
+            <div className="py-12 px-4 text-center border border-dashed border-[#CBD5E1] rounded-sm bg-white/60">
+              <PackageCheck className="h-8 w-8 mx-auto text-[#64748B] mb-2" />
+              <h3 className="text-sm font-semibold text-[#164E57]">No registered devices yet</h3>
               <p className="text-xs text-[#64748B] max-w-sm mx-auto mt-1 mb-4">
-                You haven't registered any electronic devices. Register your laptop, phone, or electronics to track its circular recycling journey.
+                Register a laptop or mobile phone to receive a public tracking token and schedule pickup.
               </p>
               <Button
                 onClick={() => navigate('/dashboard/customer/register')}
-                variant="default"
                 size="sm"
-                className="gap-2 font-semibold"
+                className="gap-1.5 bg-[#087F8C] hover:bg-[#164E57] text-white"
               >
-                <PlusCircle className="h-4 w-4" />
-                <span>Register Your First Item</span>
+                <PlusCircle className="h-3.5 w-3.5" />
+                <span>Register your first device</span>
               </Button>
-            </Card>
+            </div>
           ) : (
-            <div className="space-y-3">
+            <div className="bg-white border border-[#CBD5E1] rounded-sm divide-y divide-slate-200 overflow-hidden">
               {recentItems.map((item) => (
                 <div
                   key={item.id}
-                  className="p-4 rounded-xl border border-slate-200 bg-white hover transition-colors flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs"
+                  className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#F8FAFC] transition-colors"
                 >
                   <div className="flex items-start sm:items-center gap-3 min-w-0">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#F8FAFC] text-slate-700 border border-slate-200">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm bg-[#E4F1F2] text-[#164E57]">
                       {item.device_type === 'laptop' ? (
-                        <Laptop className="h-5 w-5 text-blue-600" />
+                        <Laptop className="h-4 w-4" />
                       ) : (
-                        <Smartphone className="h-5 w-5 text-[#087F8C]" />
+                        <Smartphone className="h-4 w-4" />
                       )}
                     </div>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-bold text-[#087F8C] tracking-wider">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-xs font-bold text-[#087F8C]">
                           {item.waste_code}
                         </span>
                         {getStatusBadge(item.current_status)}
@@ -322,7 +233,7 @@ export function CustomerDashboard() {
                         {item.brand} {item.model || ''}
                       </div>
                       <div className="text-[11px] text-[#64748B]">
-                        Registered on {new Date(item.created_at).toLocaleDateString()}
+                        Registered {new Date(item.created_at).toLocaleDateString()}
                       </div>
                     </div>
                   </div>
@@ -333,7 +244,7 @@ export function CustomerDashboard() {
                         onClick={() => navigate(`/dashboard/customer/items/${item.id}/pickup`)}
                         variant="outline"
                         size="sm"
-                        className="h-8 text-xs border-amber-300 text-amber-800 hover:bg-amber-50 gap-1 font-medium"
+                        className="h-8 text-xs border-[#D99A25]/60 text-[#8F6412] hover:bg-[#FDF6E7] gap-1"
                       >
                         <Truck className="h-3.5 w-3.5" />
                         <span>Request Pickup</span>
@@ -343,64 +254,56 @@ export function CustomerDashboard() {
                       onClick={() => navigate(`/dashboard/customer/items/${item.id}`)}
                       variant="outline"
                       size="sm"
-                      className="h-8 text-xs border-slate-300 text-slate-700 hover:bg-slate-50 font-medium"
+                      className="h-8 text-xs border-slate-300 text-[#164E57] hover:bg-[#E4F1F2] gap-1 font-medium"
                     >
-                      <span>Details</span>
-                      <ArrowRight className="h-3.5 w-3.5 ml-1" />
+                      <span>Passport</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
                     </Button>
                   </div>
                 </div>
               ))}
             </div>
           )}
-        </div>
+        </section>
 
-        {/* Right Column (1 col): Recent Journey Updates */}
-        <div className="space-y-4">
-          <div>
-            <h2 className="text-base font-bold text-[#172033] flex items-center gap-2">
-              <Clock className="h-5 w-5 text-cyan-700" />
-              <span>Recent Custody Events</span>
+        {/* Right: Chronological Custody Activity Rail */}
+        <section className="space-y-3">
+          <div className="pb-2 border-b border-[#CBD5E1]">
+            <h2 className="font-heading text-base font-bold text-[#164E57]">
+              Recent Custody Activity
             </h2>
-            <p className="text-xs text-[#64748B]">Chronological lifecycle milestones</p>
+            <p className="text-xs text-[#64748B]">Latest recorded lifecycle events across your devices.</p>
           </div>
 
           {loading ? (
-            <div className="p-8 text-center text-[#64748B] rounded-xl border border-slate-200 bg-white shadow-xs">
-              <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-cyan-600 border-t-transparent mb-2" />
-              <p className="text-xs">Loading updates...</p>
-            </div>
+            <div className="py-10 text-center text-xs text-[#64748B]">Loading activity...</div>
           ) : recentUpdates.length === 0 ? (
-            <Card className="bg-white border-slate-200 p-6 text-center text-[#64748B] shadow-xs">
-              <Clock className="h-8 w-8 mx-auto text-slate-400 mb-2" />
-              <p className="text-xs">No recent journey events logged yet.</p>
-            </Card>
+            <div className="py-10 text-center text-xs text-[#64748B] border border-dashed border-[#CBD5E1] rounded-sm bg-white/60">
+              <Clock className="h-6 w-6 mx-auto text-slate-400 mb-1.5" />
+              No lifecycle events recorded yet.
+            </div>
           ) : (
-            <Card className="bg-white border-slate-200 divide-y divide-slate-100 shadow-xs">
+            <ol className="relative border-l border-[#CBD5E1] ml-2 pl-5 space-y-4">
               {recentUpdates.map((update) => (
-                <div key={update.id} className="p-3.5 text-xs space-y-1">
+                <li key={update.id} className="relative text-xs">
+                  <span className="absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full bg-[#087F8C] ring-4 ring-[#F1F0EB]" />
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[11px] font-semibold text-[#087F8C]">
                       {update.waste_code}
                     </span>
-                    <span className="text-[10px] text-[#64748B]">
+                    <span className="text-[10px] text-[#64748B] tabular-nums">
                       {new Date(update.occurred_at).toLocaleDateString()}
                     </span>
                   </div>
-                  <div className="font-medium text-[#172033]">
-                    {update.event_description}
-                  </div>
-                  <div className="flex items-center gap-1.5 text-[10px] text-[#64748B]">
-                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#087F8C]" />
-                    <span className="uppercase font-semibold tracking-wider text-[#64748B]">
-                      Status: {update.new_status}
-                    </span>
-                  </div>
-                </div>
+                  <p className="text-[#172033] leading-snug mt-0.5">{update.event_description}</p>
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-[#64748B] block mt-0.5">
+                    {update.new_status?.replace(/_/g, ' ')}
+                  </span>
+                </li>
               ))}
-            </Card>
+            </ol>
           )}
-        </div>
+        </section>
       </div>
     </DashboardLayout>
   );

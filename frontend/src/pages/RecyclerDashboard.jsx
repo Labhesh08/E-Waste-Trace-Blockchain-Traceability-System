@@ -31,6 +31,7 @@ import {
   UserCheck
 } from 'lucide-react';
 import { DashboardLayout } from '../components/DashboardLayout';
+import { CertificateView } from '../components/CertificateView';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/Card';
@@ -684,7 +685,7 @@ export function RecyclerDashboard() {
     <DashboardLayout
       currentRole="recycler"
       title="Recycler Processing Plant"
-      subtitle="Authorized R2 / CPCB processing line: Ingest hardware shipments, supervise mechanical dismantling, quantify material yields, and mint official circular certificates."
+      subtitle="Facility processing workspace: confirm incoming shipments, record inspection and dismantling, validate material yields against input weight, and issue platform recycling certificates."
       actions={
         <div className="flex items-center gap-2">
           <Badge variant="amber" className="text-xs font-mono px-3 py-1.5 flex items-center gap-1.5">
@@ -720,119 +721,57 @@ export function RecyclerDashboard() {
         </div>
       )}
 
-      {/* KPI Stats Overview */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 xl:grid-cols-7 gap-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5 backdrop-blur-sm shadow-sm">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1">
-            <Truck className="h-3 w-3 text-[#087F8C]" />
-            <span>Doorstep Pickups</span>
-          </span>
-          <div className="text-xl font-bold text-[#087F8C] mt-1">
-            {stats.awaitingPickups ?? pickups.length}
-          </div>
-          <span className="text-[11px] text-slate-500">Customer requests</span>
+      {/* Compact Facility Queue Strip (replaces 8 bulky KPI cards) */}
+      <div className="border-y border-[#CBD5E1] py-3.5 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-4 lg:gap-0 lg:divide-x divide-[#CBD5E1]">
+        <div className="lg:pr-3">
+          <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#087F8C] block">Pickups</span>
+          <div className="font-heading text-xl font-bold text-[#164E57] tabular-nums mt-0.5">{stats.awaitingPickups ?? pickups.length}</div>
         </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5 backdrop-blur-sm shadow-sm">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1">
-            <Truck className="h-3 w-3 text-cyan-600" />
-            <span>Awaiting Gate Intake</span>
-          </span>
-          <div className="text-xl font-bold text-cyan-600 mt-1">
-            {stats.awaitingIntake}
-          </div>
-          <span className="text-[11px] text-slate-500">At facility dock</span>
+        <div className="lg:px-3">
+          <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#64748B] block">Intake</span>
+          <div className="font-heading text-xl font-bold text-[#164E57] tabular-nums mt-0.5">{stats.awaitingIntake}</div>
         </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5 backdrop-blur-sm shadow-sm">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1">
-            <Microscope className="h-3 w-3 text-amber-600" />
-            <span>QA Inspection Bay</span>
-          </span>
-          <div className="text-xl font-bold text-amber-600 mt-1">
-            {stats.awaitingInspection}
-          </div>
-          <span className="text-[11px] text-slate-500">Received units</span>
+        <div className="lg:px-3">
+          <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#9A6E14] block">Inspect</span>
+          <div className="font-heading text-xl font-bold text-[#164E57] tabular-nums mt-0.5">{stats.awaitingInspection}</div>
         </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5 backdrop-blur-sm shadow-sm">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1">
-            <Wrench className="h-3 w-3 text-teal-600" />
-            <span>Dismantling Line</span>
-          </span>
-          <div className="text-xl font-bold text-teal-600 mt-1">
-            {stats.inDismantling}
-          </div>
-          <span className="text-[11px] text-slate-500">Inspected units</span>
+        <div className="lg:px-3">
+          <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#64748B] block">Dismantle</span>
+          <div className="font-heading text-xl font-bold text-[#164E57] tabular-nums mt-0.5">{stats.inDismantling}</div>
         </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5 backdrop-blur-sm shadow-sm">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1">
-            <Layers className="h-3 w-3 text-indigo-600" />
-            <span>Material Recovery</span>
-          </span>
-          <div className="text-xl font-bold text-indigo-600 mt-1">
-            {stats.inRecovery}
-          </div>
-          <span className="text-[11px] text-slate-500">Dismantled units</span>
+        <div className="lg:px-3">
+          <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#64748B] block">Recovery</span>
+          <div className="font-heading text-xl font-bold text-[#164E57] tabular-nums mt-0.5">{stats.inRecovery}</div>
         </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5 backdrop-blur-sm shadow-sm">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1">
-            <Sparkles className="h-3 w-3 text-fuchsia-600" />
-            <span>Ready for Certificate</span>
-          </span>
-          <div className="text-xl font-bold text-fuchsia-600 mt-1">
-            {stats.readyForCompletion || 0}
-          </div>
-          <span className="text-[11px] text-slate-500">Yields logged</span>
+        <div className="lg:px-3">
+          <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#9A6E14] block">Cert. Ready</span>
+          <div className="font-heading text-xl font-bold text-[#164E57] tabular-nums mt-0.5">{stats.readyForCompletion || 0}</div>
         </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5 backdrop-blur-sm shadow-sm">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1">
-            <Award className="h-3 w-3 text-[#087F8C]" />
-            <span>Completed & Certified</span>
-          </span>
-          <div className="text-xl font-bold text-[#087F8C] mt-1">
-            {stats.completedRecycling}
-          </div>
-          <span className="text-[11px] text-slate-500">Certificates minted</span>
+        <div className="lg:px-3">
+          <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#087F8C] block">Completed</span>
+          <div className="font-heading text-xl font-bold text-[#087F8C] tabular-nums mt-0.5">{stats.completedRecycling}</div>
         </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5 backdrop-blur-sm shadow-sm">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1">
-            <Scale className="h-3 w-3 text-blue-600" />
-            <span>Total Recycled Weight</span>
-          </span>
-          <div className="text-xl font-bold text-slate-900 mt-1">
-            {(stats.totalProcessedWeightGrams / 1000).toFixed(1)} kg
-          </div>
-          <span className="text-[11px] text-slate-500">Net circular mass</span>
+        <div className="lg:pl-3">
+          <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#64748B] block">Processed</span>
+          <div className="font-heading text-xl font-bold text-[#164E57] tabular-nums mt-0.5">{(stats.totalProcessedWeightGrams / 1000).toFixed(1)} kg</div>
         </div>
       </div>
 
-      {/* Recovered Materials Breakdown Bar */}
+      {/* Inline Aggregated Material Yields Strip */}
       {stats.recoveredMaterials && Object.keys(stats.recoveredMaterials).length > 0 && (
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between mb-2.5">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
-              <Layers className="h-3.5 w-3.5 text-amber-600" />
-              <span>Plant Aggregated Material Yields</span>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 py-2.5 border-b border-slate-200 text-xs">
+          <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#64748B] flex items-center gap-1.5">
+            <Layers className="h-3.5 w-3.5 text-[#087F8C]" />
+            Recorded Yields (Mass-balance):
+          </span>
+          {Object.entries(stats.recoveredMaterials).map(([material, grams]) => (
+            <span key={material} className="inline-flex items-baseline gap-1.5">
+              <span className="capitalize text-slate-600">{material.replace(/_/g, ' ')}</span>
+              <span className="font-mono font-bold text-[#164E57] tabular-nums">
+                {grams >= 1000 ? `${(grams / 1000).toFixed(2)} kg` : `${grams} g`}
+              </span>
             </span>
-            <span className="text-[11px] text-slate-500 font-mono">CPCB Schedule II Validated</span>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-9 gap-2">
-            {Object.entries(stats.recoveredMaterials).map(([material, grams]) => (
-              <div key={material} className="rounded-lg bg-slate-50 border border-slate-200 p-2.5 flex flex-col justify-between">
-                <span className="text-[11px] capitalize text-slate-600 font-medium truncate">
-                  {material.replace(/_/g, ' ')}
-                </span>
-                <span className="text-sm font-mono font-bold text-amber-600 mt-1">
-                  {grams >= 1000 ? `${(grams / 1000).toFixed(2)} kg` : `${grams} g`}
-                </span>
-              </div>
-            ))}
-          </div>
+          ))}
         </div>
       )}
 
@@ -844,14 +783,18 @@ export function RecyclerDashboard() {
               onClick={() => setActiveTab('pickups')}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 shrink-0 ${
                 activeTab === 'pickups'
-                  ? 'bg-[#087F8C] text-[#087F8C] border border-[#087F8C]/30'
+                  ? 'bg-[#087F8C] text-white border border-[#087F8C]'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
               }`}
             >
-              <Truck className="h-3.5 w-3.5 text-[#087F8C]" />
+              <Truck className={`h-3.5 w-3.5 ${activeTab === 'pickups' ? 'text-white' : 'text-[#087F8C]'}`} />
               <span>Doorstep Pickups</span>
               {(stats.awaitingPickups || pickups.length) > 0 && (
-                <span className="ml-1 px-1.5 py-0.2 bg-[#087F8C] text-[#087F8C] rounded text-[10px]">
+                <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                  activeTab === 'pickups'
+                    ? 'bg-white/25 text-white'
+                    : 'bg-[#E4F1F2] text-[#164E57]'
+                }`}>
                   {stats.awaitingPickups || pickups.length}
                 </span>
               )}
@@ -1969,10 +1912,10 @@ export function RecyclerDashboard() {
                   <div className="space-y-0.5">
                     <span className="font-semibold text-red-700 flex items-center gap-1.5">
                       <Flame className="h-4 w-4 text-red-600" />
-                      Mandatory CPCB Hazardous Materials Protocol Signoff
+                      Hazardous Materials Isolation Confirmation
                     </span>
                     <p className="text-[11px] text-slate-600">
-                      I certify under CPCB E-Waste (Management) Rules that all hazardous components—including Lithium-Ion/Polymer battery cells, mercury backlights, and lead-soldered logic circuits—have been isolated into designated fireproof/vermiculite storage bays prior to shredding or chemical extraction.
+                      I confirm that hazardous components — including lithium-ion/polymer battery cells, mercury backlights, and lead-soldered boards — have been safely isolated prior to shredding or further material recovery.
                     </p>
                   </div>
                 </label>
@@ -2132,7 +2075,7 @@ export function RecyclerDashboard() {
                   Final Stage 9: Closed-Loop Lifecycle Completion
                 </p>
                 <p className="text-[11px] text-[#087F8C]">
-                  Minting this certificate transitions the e-waste item to its terminal <code>recycled</code> status, generates an official CPCB certificate number (<code>CERT-YYYY-REC-XXXXX</code>), and seals the audit trail with a SHA-256 cryptographic digest.
+                  Completing this step transitions the item to <code>recycled</code>, creates a platform certificate reference (<code>CERT-YYYY-REC-XXXXX</code>), and records a SHA-256 digest of the operational record. It is not a government-issued certificate.
                 </p>
               </div>
 
@@ -2178,125 +2121,31 @@ export function RecyclerDashboard() {
       )}
 
       {/* ====================================================================== */}
-      {/* MODAL 6: OFFICIAL CERTIFICATE VIEWER & PRINT                           */}
-      {/* ====================================================================== */}
-      {/* ====================================================================== */}
-      {/* MODAL 6: OFFICIAL CERTIFICATE VIEWER                                   */}
+      {/* MODAL 6: PRINTABLE CERTIFICATE VIEWER                                  */}
       {/* ====================================================================== */}
       {isCertViewerOpen && certificateData && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md overflow-y-auto">
-          <div className="relative w-full max-w-2xl rounded-2xl border-2 border-[#087F8C]/40 bg-white p-6 sm:p-8 shadow-2xl space-y-6 my-8">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#E4F1F2] text-[#087F8C] border border-[#9ED0D5]">
-                  <Award className="h-7 w-7" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold text-slate-900 tracking-wide">
-                    Certificate of Circular Recycling
-                  </h3>
-                  <p className="text-xs text-[#087F8C] font-mono">
-                    {certificateData.certificate_number}
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => window.print()}
-                  className="text-xs gap-1 border-slate-300 hover:bg-slate-100:bg-[#F8FAFC] text-slate-700"
-                >
-                  <Printer className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Print</span>
-                </Button>
-                <button onClick={() => setIsCertViewerOpen(false)} className="text-slate-400 hover:text-slate-700 p-1">
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-            </div>
-
-            {/* Certificate Body */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-5 space-y-4 text-xs">
-              <div className="text-center pb-3 border-b border-slate-200 space-y-1">
-                <p className="text-slate-500 uppercase tracking-widest text-[10px] font-semibold">Official Environmental Compliance Record</p>
-                <h4 className="text-sm font-semibold text-slate-800">
-                  Issued under Central Pollution Control Board (CPCB) E-Waste Management Rules
-                </h4>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <span className="text-[10px] text-slate-500 uppercase tracking-wider block font-semibold">Waste Tracking ID</span>
-                  <span className="font-mono font-bold text-amber-600 text-sm">{certificateData.waste_code}</span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-slate-500 uppercase tracking-wider block font-semibold">Completion Date</span>
-                  <span className="text-slate-900 font-semibold">
-                    {certificateData.completion_date ? new Date(certificateData.completion_date).toLocaleDateString() : 'Recorded'}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-slate-500 uppercase tracking-wider block font-semibold">Device Category</span>
-                  <span className="text-slate-900 font-semibold capitalize">{certificateData.device_type} • {certificateData.brand} {certificateData.model}</span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-slate-500 uppercase tracking-wider block font-semibold">Total Certified Mass</span>
-                  <span className="font-mono text-[#087F8C] font-bold text-sm">
-                    {certificateData.total_processed_weight_grams} grams
-                  </span>
-                </div>
-                <div className="col-span-2">
-                  <span className="text-[10px] text-slate-500 uppercase tracking-wider block font-semibold">Authorized Recycler Facility</span>
-                  <span className="text-slate-900 font-medium">{certificateData.recycler_name}</span>
-                  <span className="text-slate-500 block text-[11px] font-mono">
-                    License / CPCB Reference: {certificateData.registration_or_license_reference || 'CPCB/E-WASTE/AUTH/2021'}
-                  </span>
-                </div>
-              </div>
-
-              {/* Recovered Materials Table */}
-              {certificateData.recoveredMaterials && certificateData.recoveredMaterials.length > 0 && (
-                <div className="space-y-2 pt-2 border-t border-slate-200">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-700 block">
-                    Recovered Secondary Raw Materials
-                  </span>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {certificateData.recoveredMaterials.map((mat, i) => (
-                      <div key={i} className="bg-white border border-slate-200 p-2 rounded flex justify-between items-center shadow-xs">
-                        <span className="capitalize text-slate-600 text-[11px]">{mat.material_type}</span>
-                        <span className="font-mono font-bold text-[#087F8C]">{mat.quantity_grams}g</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Cryptographic Ledger Anchor */}
-              <div className="pt-3 border-t border-slate-200 space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Cryptographic Verification Hash</span>
-                  <Badge variant="cyan" className="text-[10px] font-mono">
-                    Blockchain: Anchored (Ledger Verified)
-                  </Badge>
-                </div>
-                <div className="rounded bg-white p-2 border border-slate-200 font-mono text-[11px] text-cyan-700 break-all select-all">
-                  {certificateData.verification_hash}
-                </div>
-              </div>
-            </div>
-
-            <div className="text-center text-[11px] text-slate-500">
-              This document serves as proof of 100% legal e-waste recycling and landfill diversion.
-            </div>
-
-            <div className="flex justify-end pt-2 border-t border-slate-200">
-              <Button onClick={() => setIsCertViewerOpen(false)} variant="outline" size="sm">
-                Close
-              </Button>
-            </div>
-          </div>
-        </div>
+        <CertificateView
+          asModal
+          certificate={{
+            certificate_number: certificateData.certificate_number,
+            completion_date: certificateData.completion_date,
+            total_processed_weight_grams: certificateData.total_processed_weight_grams,
+            verification_hash: certificateData.verification_hash,
+            waste_code: certificateData.waste_code,
+            device_type: certificateData.device_type,
+            brand: certificateData.brand,
+            model: certificateData.model,
+            recycler_name: certificateData.recycler_name,
+            registration_or_license_reference: certificateData.registration_or_license_reference,
+            recoveredMaterials: certificateData.recoveredMaterials || [],
+          }}
+          blockchain={{
+            liveVerificationStatus: certificateData.liveVerificationStatus || 'not_submitted',
+            blockchainTransactionHash: certificateData.blockchain_transaction_hash || null,
+            liveBlockNumber: certificateData.liveBlockNumber ?? null,
+          }}
+          onClose={() => setIsCertViewerOpen(false)}
+        />
       )}
 
       {/* ====================================================================== */}

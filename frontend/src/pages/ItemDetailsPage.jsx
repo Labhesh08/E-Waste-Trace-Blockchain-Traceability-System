@@ -26,6 +26,7 @@ import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/Card';
 import { LifecycleTimeline } from '../components/LifecycleTimeline';
+import { EvidencePanel } from '../components/EvidencePanel';
 import { QrCodeCard } from '../components/QrCodeCard';
 import { api } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
@@ -36,12 +37,15 @@ const STATUS_TO_STAGE_MAP = {
   assigned: 2,
   scheduled: 2,
   collected: 3,
-  in_transit: 3,
-  received_by_recycler: 4,
-  inspected: 5,
-  dismantled: 5,
-  materials_recovered: 5,
-  recycled: 6,
+  received_at_hub: 3,
+  in_transit: 4,
+  dispatched: 4,
+  delivered: 4,
+  received_by_recycler: 5,
+  inspected: 6,
+  dismantled: 7,
+  materials_recovered: 8,
+  recycled: 9,
   cancelled: 1,
 };
 
@@ -55,6 +59,7 @@ export function ItemDetailsPage() {
   const [item, setItem] = useState(null);
   const [pickupRequest, setPickupRequest] = useState(null);
   const [timeline, setTimeline] = useState([]);
+  const [blockchainSummary, setBlockchainSummary] = useState(null);
   const [copiedCode, setCopiedCode] = useState(false);
 
   const handleBack = () => {
@@ -73,6 +78,7 @@ export function ItemDetailsPage() {
         setItem(res.data.item);
         setPickupRequest(res.data.pickupRequest);
         setTimeline(res.data.timeline || []);
+        setBlockchainSummary(res.data.blockchainSummary || res.data.item?.blockchainSummary || null);
       }
     } catch (err) {
       console.error('Error fetching item details:', err);
@@ -154,7 +160,7 @@ export function ItemDetailsPage() {
 
   const currentStageId = STATUS_TO_STAGE_MAP[item.currentStatus] || 1;
 
-  // Formatted timeline events for vertical LifecycleTimeline
+  // Formatted timeline events for vertical LifecycleTimeline (includes live receipt status)
   const formattedEvents = timeline.map((event, idx) => ({
     stageId: STATUS_TO_STAGE_MAP[event.new_status] || (idx + 1),
     title: event.event_description,
@@ -163,7 +169,36 @@ export function ItemDetailsPage() {
     actor: event.actor_name || 'Authorized Participant',
     tx: event.blockchain_transaction_hash || null,
     dataHash: event.data_hash,
+    liveVerificationStatus: event.liveVerificationStatus || null,
+    liveBlockNumber: event.liveBlockNumber ?? null,
+    liveContractMatch: event.liveContractMatch ?? null,
   }));
+
+  // Compute honest banner summary strictly from live receipt verification
+  const verifiedOnChain = blockchainSummary?.verifiedOnChain ?? 0;
+  const historicalMissing = blockchainSummary?.historicalReceiptMissing ?? 0;
+  const failedOnChain = blockchainSummary?.failedOnChain ?? 0;
+  const rpcUnavailable = blockchainSummary?.rpcUnavailable ?? 0;
+  const totalEvents = blockchainSummary?.totalEvents ?? timeline.length;
+
+  let bannerVariant = 'default';
+  let bannerText = 'No on-chain receipts verified';
+  if (failedOnChain > 0) {
+    bannerVariant = 'rose';
+    bannerText = `${failedOnChain} failed receipt(s) on-chain`;
+  } else if (rpcUnavailable > 0 && verifiedOnChain === 0) {
+    bannerVariant = 'default';
+    bannerText = 'Blockchain RPC unavailable';
+  } else if (verifiedOnChain > 0 && historicalMissing === 0) {
+    bannerVariant = 'teal';
+    bannerText = `${verifiedOnChain} of ${totalEvents} event(s) verified on-chain`;
+  } else if (verifiedOnChain > 0 && historicalMissing > 0) {
+    bannerVariant = 'amber';
+    bannerText = `${verifiedOnChain} verified on-chain · ${historicalMissing} historical receipt(s) missing`;
+  } else if (historicalMissing > 0) {
+    bannerVariant = 'amber';
+    bannerText = `${historicalMissing} historical receipt(s) missing on active chain`;
+  }
 
   return (
     <DashboardLayout
@@ -217,8 +252,8 @@ export function ItemDetailsPage() {
               <span className="text-xs font-bold uppercase tracking-wider text-[#172033]">
                 Journey record
               </span>
-              <Badge variant="emerald" className="font-mono text-[10px]">
-                {item.blockchain_network || 'Blockchain status not recorded'}
+              <Badge variant={bannerVariant} className="font-mono text-[10px]">
+                {bannerText}
               </Badge>
             </div>
             <p className="text-xs text-[#64748B] mt-0.5">
@@ -443,14 +478,16 @@ export function ItemDetailsPage() {
           </Card>
         </div>
 
-        {/* Right Column (8 cols): Single Unified Vertical Lifecycle Timeline */}
-        <div className="lg:col-span-8">
+        {/* Right Column (8 cols): Single Unified Vertical Lifecycle Timeline + Protected Evidence */}
+        <div className="lg:col-span-8 space-y-6">
           <Card className="bg-white border-slate-200 p-6 shadow-xs">
             <LifecycleTimeline
               currentStageId={currentStageId}
               timelineEvents={formattedEvents}
             />
           </Card>
+
+          <EvidencePanel ewasteItemId={item.id} scope="device" />
         </div>
 
       </div>

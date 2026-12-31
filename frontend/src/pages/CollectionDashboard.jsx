@@ -293,45 +293,39 @@ export function CollectionDashboard() {
         </div>
       )}
 
-      {/* KPI Metrics Row */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Total Jobs</span>
-          <div className="text-xl sm:text-2xl font-bold text-slate-900 mt-1">{stats.total || 0}</div>
-          <span className="text-[11px] text-slate-500">Total volume</span>
+      {/* Compact Operational Metrics Strip (replaces 6 bulky KPI cards) */}
+      <div className="border-y border-[#CBD5E1] py-3.5 grid grid-cols-3 sm:grid-cols-6 gap-4 sm:gap-0 sm:divide-x divide-[#CBD5E1]">
+        <div className="sm:pr-4">
+          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#64748B] block">Total</span>
+          <div className="font-heading text-xl font-bold text-[#164E57] tabular-nums mt-0.5">{stats.total || 0}</div>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-600">Pending Assignment</span>
-          <div className="text-xl sm:text-2xl font-bold text-amber-600 mt-1">{stats.pending_assignment || 0}</div>
-          <span className="text-[11px] text-amber-600/80">Needs collector</span>
+        <div className="sm:px-4">
+          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#9A6E14] block">Unassigned</span>
+          <div className="font-heading text-xl font-bold text-[#164E57] tabular-nums mt-0.5">{stats.pending_assignment || 0}</div>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-cyan-600">Assigned / Active</span>
-          <div className="text-xl sm:text-2xl font-bold text-cyan-600 mt-1">{stats.assigned || 0}</div>
-          <span className="text-[11px] text-cyan-600/80">In dispatch queue</span>
+        <div className="sm:px-4">
+          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#087F8C] block">Assigned</span>
+          <div className="font-heading text-xl font-bold text-[#164E57] tabular-nums mt-0.5">{stats.assigned || 0}</div>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-teal-600">Scheduled</span>
-          <div className="text-xl sm:text-2xl font-bold text-teal-600 mt-1">{stats.scheduled || 0}</div>
-          <span className="text-[11px] text-slate-500">Time window set</span>
+        <div className="sm:px-4">
+          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#087F8C] block">Scheduled</span>
+          <div className="font-heading text-xl font-bold text-[#164E57] tabular-nums mt-0.5">{stats.scheduled || 0}</div>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#087F8C]">Collected</span>
-          <div className="text-xl sm:text-2xl font-bold text-[#087F8C] mt-1">{stats.collected || 0}</div>
-          <span className="text-[11px] text-[#087F8C]/80">En route to hub</span>
+        <div className="sm:px-4">
+          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#087F8C] block">Collected</span>
+          <div className="font-heading text-xl font-bold text-[#087F8C] tabular-nums mt-0.5">{stats.collected || 0}</div>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-purple-600">At Hub Storage</span>
-          <div className="text-xl sm:text-2xl font-bold text-purple-600 mt-1">{stats.received_at_hub || 0}</div>
-          <span className="text-[11px] text-purple-600/80">Ready for transit</span>
+        <div className="sm:pl-4">
+          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#164E57] block">At Hub</span>
+          <div className="font-heading text-xl font-bold text-[#164E57] tabular-nums mt-0.5">{stats.received_at_hub || 0}</div>
         </div>
       </div>
 
       {/* Filter Tabs & Search Header */}
-      <div className="space-y-4 pt-2">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           {/* Status Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
+          <div className="flex items-center gap-1 overflow-x-auto pb-1 md:pb-0 scrollbar-none border-b md:border-b-0 border-slate-200">
             {[
               { id: 'all', label: 'All Jobs' },
               { id: 'requested', label: 'Requested' },
@@ -342,14 +336,15 @@ export function CollectionDashboard() {
             ].map((tab) => (
               <button
                 key={tab.id}
+                type="button"
                 onClick={() => {
                   setActiveTab(tab.id);
                   setPage(1);
                 }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all ${
+                className={`px-3 py-1.5 rounded-sm text-xs font-semibold whitespace-nowrap transition-colors ${
                   activeTab === tab.id
-                    ? 'bg-cyan-600 text-white shadow-sm'
-                    : 'bg-white text-slate-400 hover hover:bg-[#F8FAFC] border border-slate-200'
+                    ? 'bg-[#164E57] text-[#F1F0EB]'
+                    : 'text-[#475569] hover:text-[#164E57] hover:bg-[#E4F1F2]/60'
                 }`}
               >
                 {tab.label}
@@ -357,19 +352,19 @@ export function CollectionDashboard() {
             ))}
           </div>
 
-          {/* Search Form */}
+          {/* Search Form (fixed readable dark text on white background) */}
           <form onSubmit={handleSearchSubmit} className="flex items-center gap-2 max-w-sm w-full">
             <div className="relative flex-1">
-              <Search className="h-4 w-4 absolute left-3 top-2.5 text-slate-400" />
+              <Search className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search ID, brand, customer..."
-                className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+                className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-sm text-[#172033] placeholder:text-slate-400 focus:outline-none focus:border-[#087F8C]"
               />
             </div>
-            <Button type="submit" variant="outline" size="sm" className="h-8 text-xs border-slate-200">
+            <Button type="submit" variant="outline" size="sm" className="h-8 text-xs border-slate-300 text-[#164E57]">
               Filter
             </Button>
           </form>
@@ -402,147 +397,157 @@ export function CollectionDashboard() {
           </Card>
         ) : (
           <div className="space-y-3">
-            {pickups.map((item) => (
-              <div
-                key={item.id}
-                className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-3 hover transition-colors"
-              >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-start sm:items-center gap-3">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-cyan-50 text-cyan-600 border border-cyan-200 shrink-0">
-                      <Truck className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-xs font-bold text-cyan-700 bg-cyan-50 px-2 py-0.5 rounded border border-cyan-200">
-                          {item.wasteCode}
-                        </span>
-                        {getStatusBadge(item.status)}
-                      </div>
-                      <h3 className="text-base font-bold text-slate-900 mt-1">
-                        {item.brand} {item.model || ''} <span className="text-xs text-slate-500 font-normal">({item.deviceType === 'laptop' ? 'Laptop' : 'Mobile Phone'})</span>
-                      </h3>
-                    </div>
-                  </div>
-
-                  {/* Operational Action Buttons */}
-                  <div className="flex flex-wrap items-center gap-2">
-                    {/* Admin Assignment Button */}
-                    {isAdmin && (
-                      <Button
-                        onClick={() => {
-                          setSelectedPickup(item);
-                          setAssignCollectorId(item.assignedCollectorId || '');
-                          setAssignCenterId(item.collectionCenterId || '');
-                          setAssignDate(item.requestedPickupDate ? item.requestedPickupDate.split('T')[0] : '');
-                          setReassignReason('');
-                          setIsAssignOpen(true);
-                        }}
-                        variant="outline"
-                        size="sm"
-                        className="h-9 text-xs border-cyan-300 text-cyan-700 hover:bg-cyan-50:bg-cyan-950/40"
-                      >
-                        <User className="h-3.5 w-3.5 mr-1" />
-                        <span>{item.assignedCollectorId ? 'Reassign' : 'Assign Collector'}</span>
-                      </Button>
-                    )}
-
-                    {/* Schedule Date */}
-                    {['assigned', 'requested'].includes(item.status) && (
-                      <Button
-                        onClick={() => {
-                          setSelectedPickup(item);
-                          setScheduleDate(item.requestedPickupDate ? item.requestedPickupDate.split('T')[0] : '');
-                          setScheduleNotes(item.notes || '');
-                          setIsScheduleOpen(true);
-                        }}
-                        variant="outline"
-                        size="sm"
-                        className="h-9 text-xs border-teal-300 text-teal-700 hover:bg-teal-50:bg-teal-950/40"
-                      >
-                        <Calendar className="h-3.5 w-3.5 mr-1" />
-                        <span>Schedule Date</span>
-                      </Button>
-                    )}
-
-                    {/* Confirm Doorstep Collection */}
-                    {['assigned', 'scheduled', 'requested'].includes(item.status) && (
-                      <Button
-                        onClick={() => {
-                          setSelectedPickup(item);
-                          setCollectNotes('');
-                          setVerifiedChassis(false);
-                          setIsCollectOpen(true);
-                        }}
-                        variant="gradient"
-                        size="sm"
-                        className="h-9 text-xs gap-1.5 font-semibold"
-                      >
-                        <QrCode className="h-3.5 w-3.5" />
-                        <span>Confirm Collection</span>
-                      </Button>
-                    )}
-
-                    {/* Check In at Hub */}
-                    {item.status === 'collected' && (
-                      <Button
-                        onClick={() => {
-                          setSelectedPickup(item);
-                          setHubNotes('');
-                          setIsHubReceiptOpen(true);
-                        }}
-                        variant="cyber"
-                        size="sm"
-                        className="h-9 text-xs gap-1.5"
-                      >
-                        <Building2 className="h-3.5 w-3.5" />
-                        <span>Check-In at Hub</span>
-                      </Button>
-                    )}
-
-                    {/* View Details Drawer */}
-                    <Button
-                      onClick={() => {
-                        setSelectedPickup(item);
-                        setIsDetailOpen(true);
-                      }}
-                      variant="ghost"
-                      size="sm"
-                      className="h-9 text-xs text-slate-500 hover:text-slate-900"
-                    >
-                      <Info className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-
-                {/* Logistics Metadata Footer Bar */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs bg-slate-50 p-3 rounded-lg border border-slate-200">
-                  <div className="flex items-center gap-1.5 text-slate-600 truncate">
-                    <MapPin className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-                    <span className="truncate" title={item.pickupAddress}>{item.pickupAddress}</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 text-slate-600">
-                    <Clock className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-                    <span>
-                      {item.requestedPickupDate
-                        ? `Pickup: ${new Date(item.requestedPickupDate).toLocaleDateString()}`
-                        : 'Unscheduled'}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-slate-600">
-                    <span className="truncate">
-                      Collector: <strong className="text-slate-900">{item.collectorName || 'Unassigned'}</strong>
-                    </span>
-                    {item.customerPhone && (
-                      <span className="text-[11px] text-cyan-600 font-mono flex items-center gap-1">
-                        <Phone className="h-3 w-3" />
-                        <span>{item.customerPhone}</span>
-                      </span>
-                    )}
-                  </div>
-                </div>
+            <div className="bg-white border border-[#CBD5E1] rounded-sm overflow-hidden">
+              {/* Desktop dispatch table header */}
+              <div className="hidden lg:grid lg:grid-cols-[145px_1.15fr_1.1fr_115px_135px_auto] gap-4 px-4 py-2.5 bg-slate-50 border-b border-[#CBD5E1] font-mono text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
+                <span>Tracking ID</span>
+                <span>Device</span>
+                <span>Pickup Location</span>
+                <span>Scheduled</span>
+                <span>Status</span>
+                <span className="text-right">Actions</span>
               </div>
-            ))}
+              <div className="divide-y divide-slate-200">
+                {pickups.map((item) => (
+                  <div
+                    key={item.id}
+                    className="px-4 py-3.5 grid grid-cols-1 lg:grid-cols-[145px_1.15fr_1.1fr_115px_135px_auto] gap-2.5 lg:gap-4 lg:items-center hover:bg-[#F8FAFC] transition-colors"
+                  >
+                    <div className="flex items-center justify-between gap-2 lg:block">
+                      <span className="font-mono text-xs font-bold text-[#087F8C]">
+                        {item.wasteCode}
+                      </span>
+                      <div className="flex items-center gap-1.5 lg:hidden">
+                        {getStatusBadge(item.status)}
+                        <Button
+                          onClick={() => {
+                            setSelectedPickup(item);
+                            setIsDetailOpen(true);
+                          }}
+                          variant="ghost"
+                          size="sm"
+                          title="Inspect pickup details"
+                          className="h-7 w-7 p-0 text-[#475569] hover:text-[#164E57]"
+                        >
+                          <Info className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-[#172033] truncate">
+                        {item.brand} {item.model || ''}
+                      </div>
+                      <div className="text-[11px] text-[#64748B] truncate">
+                        {item.deviceType === 'laptop' ? 'Laptop' : 'Mobile Phone'} &bull;{' '}
+                        {item.collectorName || 'Unassigned'}
+                        {item.customerPhone ? ` · ${item.customerPhone}` : ''}
+                      </div>
+                    </div>
+
+                    <div className="text-xs text-[#334155] flex items-center gap-1.5 min-w-0">
+                      <MapPin className="h-3.5 w-3.5 text-[#087F8C] shrink-0" />
+                      <span className="truncate" title={item.pickupAddress}>
+                        {item.pickupAddress || item.city || 'Location recorded'}
+                      </span>
+                    </div>
+
+                    <div className="text-xs text-[#475569] tabular-nums flex items-center gap-1.5">
+                      <Clock className="h-3.5 w-3.5 text-slate-400 shrink-0 lg:hidden" />
+                      <span>
+                        {item.requestedPickupDate
+                          ? new Date(item.requestedPickupDate).toLocaleDateString()
+                          : 'Unscheduled'}
+                      </span>
+                    </div>
+
+                    <div className="hidden lg:block">{getStatusBadge(item.status)}</div>
+
+                    <div className="flex flex-wrap lg:justify-end items-center gap-1.5 pt-1 lg:pt-0">
+                      {isAdmin && (
+                        <Button
+                          onClick={() => {
+                            setSelectedPickup(item);
+                            setAssignCollectorId(item.assignedCollectorId || '');
+                            setAssignCenterId(item.collectionCenterId || '');
+                            setAssignDate(item.requestedPickupDate ? item.requestedPickupDate.split('T')[0] : '');
+                            setReassignReason('');
+                            setIsAssignOpen(true);
+                          }}
+                          variant="outline"
+                          size="sm"
+                          className="h-8 text-xs border-[#087F8C]/40 text-[#087F8C] hover:bg-[#E4F1F2]"
+                        >
+                          <User className="h-3.5 w-3.5 mr-1" />
+                          <span>{item.assignedCollectorId ? 'Reassign' : 'Assign'}</span>
+                        </Button>
+                      )}
+
+                      {['assigned', 'requested'].includes(item.status) && (
+                        <Button
+                          onClick={() => {
+                            setSelectedPickup(item);
+                            setScheduleDate(item.requestedPickupDate ? item.requestedPickupDate.split('T')[0] : '');
+                            setScheduleNotes(item.notes || '');
+                            setIsScheduleOpen(true);
+                          }}
+                          variant="outline"
+                          size="sm"
+                          className="h-8 text-xs border-slate-300 text-[#164E57] hover:bg-[#E4F1F2]"
+                        >
+                          <Calendar className="h-3.5 w-3.5 mr-1" />
+                          <span>Schedule</span>
+                        </Button>
+                      )}
+
+                      {['assigned', 'scheduled', 'requested'].includes(item.status) && (
+                        <Button
+                          onClick={() => {
+                            setSelectedPickup(item);
+                            setCollectNotes('');
+                            setVerifiedChassis(false);
+                            setIsCollectOpen(true);
+                          }}
+                          size="sm"
+                          className="h-8 text-xs gap-1 font-semibold bg-[#087F8C] hover:bg-[#164E57] text-white"
+                        >
+                          <QrCode className="h-3.5 w-3.5" />
+                          <span>Confirm</span>
+                        </Button>
+                      )}
+
+                      {item.status === 'collected' && (
+                        <Button
+                          onClick={() => {
+                            setSelectedPickup(item);
+                            setHubNotes('');
+                            setIsHubReceiptOpen(true);
+                          }}
+                          size="sm"
+                          className="h-8 text-xs gap-1 bg-[#164E57] hover:bg-[#087F8C] text-white"
+                        >
+                          <Building2 className="h-3.5 w-3.5" />
+                          <span>Hub Intake</span>
+                        </Button>
+                      )}
+
+                      <Button
+                        onClick={() => {
+                          setSelectedPickup(item);
+                          setIsDetailOpen(true);
+                        }}
+                        variant="ghost"
+                        size="sm"
+                        title="Inspect pickup details"
+                        className="hidden lg:inline-flex h-8 w-8 p-0 text-[#475569] hover:text-[#164E57]"
+                      >
+                        <Info className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
 
             {/* Pagination Controls */}
             {pagination.totalPages > 1 && (

@@ -7,6 +7,19 @@ import { computeCanonicalEventHash } from '../services/hashing.service.js';
 
 const router = Router();
 
+async function mapWithConcurrency(items, concurrency, fn) {
+  const results = new Array(items.length);
+  let nextIndex = 0;
+  const worker = async () => {
+    while (nextIndex < items.length) {
+      const current = nextIndex++;
+      results[current] = await fn(items[current], current);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker));
+  return results;
+}
+
 // Rate limiter for public endpoints (100 requests per 15 minutes per IP)
 const publicTrackingLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -140,8 +153,10 @@ router.get('/tracking/:publicToken', publicTrackingLimiter, async (req, res, nex
       let certificate = null;
       if (item.current_status === 'recycled') {
         const certRes = await db.query(
-          `SELECT rc.certificate_number, rc.created_at AS issued_at, rc.verification_hash,
-                  r.organization_name AS recycler_facility
+          `SELECT rc.certificate_number, rc.completion_date, rc.total_processed_weight_grams,
+                  rc.created_at AS issued_at, rc.verification_hash,
+                  r.organization_name AS recycler_facility,
+                  r.registration_or_license_reference AS license_reference
            FROM recycling_certificates rc
            LEFT JOIN recyclers r ON rc.recycler_id = r.id
            WHERE rc.ewaste_item_id = $1
@@ -152,18 +167,80 @@ router.get('/tracking/:publicToken', publicTrackingLimiter, async (req, res, nex
           const c = certRes.rows[0];
           certificate = {
             certificateNumber: c.certificate_number,
+            completionDate: c.completion_date,
+            totalProcessedWeightGrams: c.total_processed_weight_grams,
             issuedAt: c.issued_at,
             verificationHash: c.verification_hash,
-            recyclerFacility: c.recycler_facility || 'Certified E-Waste Recycling Partner',
+            recyclerFacility: c.recycler_facility || 'Registered Recycling Facility',
+            licenseReference: c.license_reference || null,
           };
         }
       }
 
-      // 5. Blockchain audit metrics
-      const confirmedProofs = eventsRes.rows.filter((e) => e.blockchain_status === 'confirmed').length;
-      const pendingProofs = eventsRes.rows.filter((e) => e.blockchain_status === 'pending').length;
+      // 5. Live on-chain receipt verification (never trust DB 'confirmed' alone)
+      const blockchainSummary = {
+        totalMilestones: eventsRes.rows.length,
+        verifiedOnChain: 0,
+        historicalReceiptMissing: 0,
+        failedOnChain: 0,
+        rpcUnavailable: 0,
+        pending: 0,
+        notSubmitted: 0,
+        hasOnChainProofs: false,
+      };
 
-      // Server-side Public Field Allowlist
+      const verifiedEvents = await mapWithConcurrency(eventsRes.rows, 5, async (e) => {
+        if (e.blockchain_status === 'pending' && !e.blockchain_transaction_hash) {
+          blockchainSummary.pending += 1;
+          return {
+            ...e,
+            liveVerificationStatus: 'pending',
+            liveBlockNumber: null,
+            liveContractMatch: null,
+          };
+        }
+        const receipt = await blockchainService.verifyTransactionReceipt(e.blockchain_transaction_hash);
+        if (receipt.status === 'verified_on_chain') {
+          blockchainSummary.verifiedOnChain += 1;
+        } else if (receipt.status === 'historical_receipt_missing') {
+          blockchainSummary.historicalReceiptMissing += 1;
+        } else if (receipt.status === 'failed_on_chain') {
+          blockchainSummary.failedOnChain += 1;
+        } else if (receipt.status === 'rpc_unavailable') {
+          blockchainSummary.rpcUnavailable += 1;
+        } else if (e.blockchain_status === 'pending') {
+          blockchainSummary.pending += 1;
+        } else {
+          blockchainSummary.notSubmitted += 1;
+        }
+        return {
+          ...e,
+          liveVerificationStatus: receipt.status,
+          liveBlockNumber: receipt.blockNumber,
+          liveContractMatch: receipt.contractMatch,
+        };
+      });
+
+      blockchainSummary.hasOnChainProofs = blockchainSummary.verifiedOnChain > 0;
+      blockchainSummary.confirmedProofs = blockchainSummary.verifiedOnChain;
+      blockchainSummary.pendingProofs = blockchainSummary.pending;
+
+      // Server-side Public Field Allowlist + PII Redaction for doorstep events
+      const sanitizePublicLocation = (eventType, rawLocation) => {
+        if (['COLLECTOR_ASSIGNED', 'COLLECTOR_REASSIGNED', 'PICKUP_SCHEDULED', 'COLLECTION', 'COLLECTION_CONFIRMED'].includes(eventType)) {
+          return 'Pickup Location (Address Redacted)';
+        }
+        return rawLocation || 'Custody Hub';
+      };
+
+      const sanitizePublicDescription = (eventType, rawDesc) => {
+        if (!rawDesc) return 'Operational milestone recorded.';
+        if (['COLLECTOR_ASSIGNED', 'COLLECTOR_REASSIGNED'].includes(eventType)) {
+          return 'Pickup assigned to an authorized collector.';
+        }
+        return rawDesc;
+      };
+
       return res.status(200).json({
         success: true,
         item: {
@@ -177,27 +254,25 @@ router.get('/tracking/:publicToken', publicTrackingLimiter, async (req, res, nex
           currentStatus: item.current_status,
           registeredAt: item.created_at,
         },
-        events: eventsRes.rows.map((e) => ({
+        events: verifiedEvents.map((e) => ({
           id: e.id,
           eventType: e.event_type,
           previousStatus: e.previous_status,
           newStatus: e.new_status,
-          locationDescription: e.location_description || 'Custody Hub',
-          eventDescription: e.event_description,
+          locationDescription: sanitizePublicLocation(e.event_type, e.location_description),
+          eventDescription: sanitizePublicDescription(e.event_type, e.event_description),
           occurredAt: e.occurred_at,
           dataHash: e.data_hash,
           blockchainStatus: e.blockchain_status,
           blockchainNetwork: e.blockchain_network,
           blockchainTransactionHash: e.blockchain_transaction_hash,
+          liveVerificationStatus: e.liveVerificationStatus,
+          liveBlockNumber: e.liveBlockNumber,
+          liveContractMatch: e.liveContractMatch,
         })),
         materialYields,
         certificate,
-        blockchainSummary: {
-          totalMilestones: eventsRes.rows.length,
-          confirmedProofs,
-          pendingProofs,
-          hasOnChainProofs: confirmedProofs > 0,
-        },
+        blockchainSummary,
       });
     } else {
       // In-memory test mock fallback
@@ -556,6 +631,7 @@ router.get('/certificates/:identifier', publicTrackingLimiter, async (req, res, 
         [cert.ewaste_item_id]
       );
       const terminalEvent = eventRes.rows[0] || null;
+      const receipt = await blockchainService.verifyTransactionReceipt(terminalEvent?.blockchain_transaction_hash);
 
       return res.status(200).json({
         success: true,
@@ -582,8 +658,11 @@ router.get('/certificates/:identifier', publicTrackingLimiter, async (req, res, 
           isCryptographicallySealed: Boolean(cert.verification_hash),
           hashAlgorithm: 'SHA-256',
           blockchainStatus: terminalEvent?.blockchain_status || 'not_submitted',
+          liveVerificationStatus: receipt.status,
+          liveBlockNumber: receipt.blockNumber,
+          liveContractMatch: receipt.contractMatch,
           blockchainTransactionHash: terminalEvent?.blockchain_transaction_hash || null,
-          blockchainNetwork: terminalEvent?.blockchain_network || 'Hardhat Local / EVM',
+          blockchainNetwork: terminalEvent?.blockchain_network || 'Configured EVM network',
         },
       });
     } else {

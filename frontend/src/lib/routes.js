@@ -5,9 +5,11 @@
 export function getRoleDashboardPath(role) {
   switch (role) {
     case 'recycler':
-    case 'collector':
-    case 'transporter':
       return '/dashboard/recycler';
+    case 'collector':
+      return '/dashboard/collector';
+    case 'transporter':
+      return '/dashboard/transporter';
     case 'authority':
       return '/dashboard/authority';
     case 'admin':

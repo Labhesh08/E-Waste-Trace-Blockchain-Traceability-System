@@ -265,7 +265,7 @@ router.get('/:id', authenticateToken, async (req, res, next) => {
         FROM complaints c
         JOIN users u ON c.customer_id = u.id
         LEFT JOIN ewaste_items ei ON c.ewaste_item_id = ei.id
-        WHERE c.id = $1 OR c.complaint_code = $1;
+        WHERE c.id::text = $1 OR c.complaint_code = $1;
       `;
       const result = await db.query(query, [id]);
       if (result.rowCount === 0) {
@@ -326,7 +326,7 @@ router.post(
         const updateQuery = `
           UPDATE complaints
           SET status = $1, investigation_findings = COALESCE(investigation_findings, '') || '\nEvidence Requested: ' || $2, updated_at = CURRENT_TIMESTAMP
-          WHERE id = $3 OR complaint_code = $3
+          WHERE id::text = $3 OR complaint_code = $3
           RETURNING *;
         `;
         const result = await db.query(updateQuery, [nextStatus, instructions || 'Please provide documentation', id]);
@@ -372,7 +372,7 @@ router.post(
         const updateQuery = `
           UPDATE complaints
           SET status = 'INVESTIGATION_IN_PROGRESS', recycler_response = $1, recycler_responded_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-          WHERE id = $2 OR complaint_code = $2
+          WHERE id::text = $2 OR complaint_code = $2
           RETURNING *;
         `;
         const result = await db.query(updateQuery, [responseText.trim(), id]);
@@ -428,7 +428,7 @@ router.post(
               investigator_id = $4,
               resolved_at = CURRENT_TIMESTAMP,
               updated_at = CURRENT_TIMESTAMP
-          WHERE id = $5 OR complaint_code = $5
+          WHERE id::text = $5 OR complaint_code = $5
           RETURNING *;
         `;
         const result = await db.query(updateQuery, [status, findings || '', resolutionNotes || '', req.user.id, id]);

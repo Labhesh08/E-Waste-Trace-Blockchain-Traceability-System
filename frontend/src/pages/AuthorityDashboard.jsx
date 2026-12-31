@@ -378,7 +378,7 @@ export function AuthorityDashboard() {
                 Independent Auditor Desk
               </span>
               <span className="text-xs text-slate-500">
-                Non-Governmental Third-Party Regulatory Oversight
+                Independent Platform Dispute &amp; Integrity Review
               </span>
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 mt-1">
@@ -411,71 +411,28 @@ export function AuthorityDashboard() {
           </div>
         </div>
 
-        {/* Operational KPI Grid */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div className="p-4 rounded-lg bg-white border border-slate-200 shadow-2xs">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500 uppercase tracking-wider">
-                Consumer Complaints
-              </span>
-              <ShieldAlert className="w-4 h-4 text-[#087F8C]" />
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-bold font-mono text-slate-900">
-                {complaints.length}
-              </span>
-              <span className="text-xs text-[#087F8C] font-medium">docketed grievances</span>
-            </div>
+        {/* Compact Oversight Strip (keeps investigation table prominent above the fold) */}
+        <div className="border-y border-[#CBD5E1] py-3.5 grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-0 md:divide-x divide-[#CBD5E1]">
+          <div className="md:pr-6">
+            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#087F8C] block">Complaints</span>
+            <div className="font-heading text-xl font-bold text-[#164E57] tabular-nums mt-0.5">{complaints.length}</div>
           </div>
-
-          <div className="p-4 rounded-lg bg-white border border-slate-200 shadow-2xs">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500 uppercase tracking-wider">
-                Investigation Cases
-              </span>
-              <FileText className="w-4 h-4 text-slate-500" />
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-bold font-mono text-slate-900">
-                {cases.length}
-              </span>
-              <span className="text-xs text-slate-500 font-medium">formal dockets</span>
-            </div>
+          <div className="md:px-6">
+            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#64748B] block">Investigation Cases</span>
+            <div className="font-heading text-xl font-bold text-[#164E57] tabular-nums mt-0.5">{cases.length}</div>
           </div>
-
-          <div className="p-4 rounded-lg bg-white border border-slate-200 shadow-2xs">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500 uppercase tracking-wider">
-                Integrity Alerts
-              </span>
-              <AlertTriangle className="w-4 h-4 text-amber-500" />
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-bold font-mono text-slate-900">
-                {alerts.length}
-              </span>
-              <span className="text-xs text-amber-600 font-medium">custody flags</span>
-            </div>
+          <div className="md:px-6">
+            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#9A6E14] block">Integrity Alerts</span>
+            <div className="font-heading text-xl font-bold text-[#164E57] tabular-nums mt-0.5">{alerts.length}</div>
           </div>
-
-          <div className="p-4 rounded-lg bg-white border border-slate-200 shadow-2xs">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500 uppercase tracking-wider">
-                Blockchain Tamper Checks
-              </span>
-              <ShieldCheck className="w-4 h-4 text-[#087F8C]" />
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-bold font-mono text-slate-900">
-                {stats.integrityFailures || 0}
-              </span>
-              <span className="text-xs text-[#087F8C] font-medium">0 hash mismatches</span>
-            </div>
+          <div className="md:pl-6">
+            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#087F8C] block">Hash Mismatches</span>
+            <div className="font-heading text-xl font-bold text-[#164E57] tabular-nums mt-0.5">{stats.integrityFailures || 0}</div>
           </div>
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex border-b border-slate-200 gap-6 text-sm font-medium">
+        <div className="flex overflow-x-auto border-b border-slate-200 gap-5 text-sm font-medium scrollbar-none">
           <button
             onClick={() => { setActiveTab('complaints'); fetchComplaints(); }}
             className={`pb-3 border-b-2 transition-colors flex items-center gap-1.5 ${
@@ -1126,7 +1083,7 @@ export function AuthorityDashboard() {
               </div>
 
               <div className="p-3 bg-amber-50 rounded border border-amber-200 text-xs text-amber-800">
-                <strong>Regulatory Compliance Warning:</strong> Complete device IMEIs and serial numbers are sensitive identifiers protected under telecommunications privacy standards. Every access to unmasked identifiers is cryptographically signed and permanently logged in the compliance audit trail.
+                <strong>Privacy &amp; Audit Notice:</strong> Full device IMEIs and serial numbers are sensitive identifiers. Every authorized unmask action requires a documented reason and is permanently logged in the audit trail.
               </div>
 
               {!unmaskResult ? (
@@ -1150,7 +1107,7 @@ export function AuthorityDashboard() {
                       minLength={10}
                       value={unmaskJustification}
                       onChange={(e) => setUnmaskJustification(e.target.value)}
-                      placeholder="e.g. Formal regulatory inquiry into suspicious post-intake network activity..."
+                      placeholder="e.g. Documented investigation into a reported duplicate identifier alert..."
                       className="w-full p-2 text-xs rounded bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
                     />
                   </div>

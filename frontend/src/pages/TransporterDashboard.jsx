@@ -229,20 +229,20 @@ export function TransporterDashboard() {
     }
   };
 
-  // Status Badge Helper
+  // Status Badge Helper (high-contrast industrial teal/slate semantics)
   const getShipmentBadge = (status) => {
     switch (status) {
       case 'prepared':
-        return <Badge variant="outline" className="border-amber-500/40 text-amber-400 bg-amber-500/10">Prepared (Awaiting Dispatch)</Badge>;
+        return <Badge variant="amber">Prepared</Badge>;
       case 'dispatched':
       case 'in_transit':
         return <Badge variant="cyan">In Transit</Badge>;
       case 'delivered':
-        return <Badge variant="outline" className="border-teal-500/40 text-teal-300 bg-teal-500/10">Arrived at Plant</Badge>;
+        return <Badge variant="teal">Arrived at Plant</Badge>;
       case 'received':
-        return <Badge variant="emerald">Intake Verified (Plant)</Badge>;
+        return <Badge variant="emerald">Intake Verified</Badge>;
       case 'cancelled':
-        return <Badge variant="outline" className="border-rose-500/40 text-rose-400 bg-rose-500/10">Cancelled</Badge>;
+        return <Badge variant="rose">Cancelled</Badge>;
       default:
         return <Badge variant="outline">{status}</Badge>;
     }
@@ -293,52 +293,53 @@ export function TransporterDashboard() {
         </div>
       )}
 
-      {/* Metrics Row */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Total Manifests</span>
-          <div className="text-2xl font-bold text-slate-900 mt-1">{pagination.total || shipments.length}</div>
-          <span className="text-xs text-slate-500">Tracked corridors</span>
+      {/* Compact Operational Metrics Strip (replaces KPI card grid) */}
+      <div className="border-y border-[#CBD5E1] py-3.5 grid grid-cols-2 sm:grid-cols-5 gap-4 sm:gap-0 sm:divide-x divide-[#CBD5E1]">
+        <div className="sm:pr-5">
+          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#64748B] block">Total Manifests</span>
+          <div className="font-heading text-xl font-bold text-[#164E57] tabular-nums mt-0.5">{pagination.total || shipments.length}</div>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Prepared</span>
-          <div className="text-2xl font-bold text-amber-600 mt-1">{countPrepared}</div>
-          <span className="text-xs text-amber-600/80">Awaiting departure</span>
+        <div className="sm:px-5">
+          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#9A6E14] block">Prepared</span>
+          <div className="font-heading text-xl font-bold text-[#164E57] tabular-nums mt-0.5">{countPrepared}</div>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">In Active Transit</span>
-          <div className="text-2xl font-bold text-cyan-600 mt-1">{countInTransit}</div>
-          <span className="text-xs text-cyan-600/80">En route to plants</span>
+        <div className="sm:px-5">
+          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#087F8C] block">In Transit</span>
+          <div className="font-heading text-xl font-bold text-[#087F8C] tabular-nums mt-0.5">{countInTransit}</div>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Completed Intake</span>
-          <div className="text-2xl font-bold text-[#087F8C] mt-1">{countReceived}</div>
-          <span className="text-xs text-[#087F8C]/80">Plant verified</span>
+        <div className="sm:px-5">
+          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#164E57] block">Delivered</span>
+          <div className="font-heading text-xl font-bold text-[#164E57] tabular-nums mt-0.5">{countDelivered}</div>
+        </div>
+        <div className="sm:pl-5">
+          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#087F8C] block">Intake Verified</span>
+          <div className="font-heading text-xl font-bold text-[#087F8C] tabular-nums mt-0.5">{countReceived}</div>
         </div>
       </div>
 
       {/* Filter Tabs & Search Header */}
-      <div className="space-y-4 pt-2">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           {/* Status Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
+          <div className="flex items-center gap-1 overflow-x-auto pb-1 md:pb-0 scrollbar-none border-b md:border-b-0 border-slate-200">
             {[
               { id: 'all', label: 'All Shipments' },
               { id: 'prepared', label: 'Prepared' },
               { id: 'dispatched', label: 'In Transit' },
               { id: 'delivered', label: 'Delivered' },
-              { id: 'received', label: 'Intake Completed' },
+              { id: 'received', label: 'Intake Verified' },
             ].map((tab) => (
               <button
                 key={tab.id}
+                type="button"
                 onClick={() => {
                   setActiveTab(tab.id);
                   setPage(1);
                 }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all ${
+                className={`px-3 py-1.5 rounded-sm text-xs font-semibold whitespace-nowrap transition-colors ${
                   activeTab === tab.id
-                    ? 'bg-cyan-600 text-white shadow-sm'
-                    : 'bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200:bg-[#F8FAFC] border border-slate-200'
+                    ? 'bg-[#164E57] text-[#F1F0EB]'
+                    : 'text-[#475569] hover:text-[#164E57] hover:bg-[#E4F1F2]/60'
                 }`}
               >
                 {tab.label}
@@ -349,16 +350,16 @@ export function TransporterDashboard() {
           {/* Search Form */}
           <form onSubmit={handleSearchSubmit} className="flex items-center gap-2 max-w-sm w-full">
             <div className="relative flex-1">
-              <Search className="h-4 w-4 absolute left-3 top-2.5 text-slate-400" />
+              <Search className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search reference, tracking ID, vehicle..."
-                className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-cyan-500"
+                placeholder="Search manifest, ID, vehicle..."
+                className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-sm text-[#172033] placeholder:text-slate-400 focus:outline-none focus:border-[#087F8C]"
               />
             </div>
-            <Button type="submit" variant="outline" size="sm" className="h-8 text-xs border-slate-200">
+            <Button type="submit" variant="outline" size="sm" className="h-8 text-xs border-slate-300 text-[#164E57]">
               Filter
             </Button>
           </form>
@@ -391,120 +392,134 @@ export function TransporterDashboard() {
           </Card>
         ) : (
           <div className="space-y-3">
-            {shipments.map((s) => (
-              <div
-                key={s.id}
-                className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs backdrop-blur-sm space-y-3 hover transition-colors"
-              >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-start sm:items-center gap-3">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-600 border border-cyan-500/20 shrink-0">
-                      <Truck className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-xs font-bold text-cyan-600 bg-cyan-50 px-2 py-0.5 rounded border border-cyan-500/30">
-                          {s.shipment_reference || s.shipmentReference}
-                        </span>
-                        {getShipmentBadge(s.status)}
-                      </div>
-                      <h3 className="text-base font-bold text-slate-900 mt-1">
-                        Cargo: {s.brand} {s.model || ''} <span className="text-xs text-slate-500 font-normal">({s.waste_code || s.wasteCode})</span>
-                      </h3>
-                    </div>
-                  </div>
-
-                  {/* Actions */}
-                  <div className="flex flex-wrap items-center gap-2">
-                    {/* Dispatch Button */}
-                    {s.status === 'prepared' && (
-                      <Button
-                        onClick={() => {
-                          setSelectedShipment(s);
-                          setVehicleNumber(s.vehicle_number || '');
-                          setDispatchNotes('');
-                          setIsDispatchOpen(true);
-                        }}
-                        variant="gradient"
-                        size="sm"
-                        className="h-9 text-xs gap-1.5 font-semibold"
-                      >
-                        <Send className="h-3.5 w-3.5" />
-                        <span>Confirm Dispatch</span>
-                      </Button>
-                    )}
-
-                    {/* Deliver Button */}
-                    {['dispatched', 'in_transit'].includes(s.status) && (
-                      <Button
-                        onClick={() => {
-                          setSelectedShipment(s);
-                          setDeliveryNotes('');
-                          setIsDeliverOpen(true);
-                        }}
-                        variant="outline"
-                        size="sm"
-                        className="h-9 text-xs border-teal-500/40 text-teal-300 hover:bg-teal-950/40 gap-1.5"
-                      >
-                        <MapPin className="h-3.5 w-3.5" />
-                        <span>Arrived at Recycler</span>
-                      </Button>
-                    )}
-
-                    {/* Confirm Recycler Intake Button */}
-                    {['delivered', 'in_transit'].includes(s.status) && (isRecycler || isAdmin) && (
-                      <Button
-                        onClick={() => {
-                          setSelectedShipment(s);
-                          setGatePassNumber('');
-                          setIntakeNotes('');
-                          setIsReceiveOpen(true);
-                        }}
-                        variant="cyber"
-                        size="sm"
-                        className="h-9 text-xs gap-1.5"
-                      >
-                        <FileCheck2 className="h-3.5 w-3.5" />
-                        <span>Confirm Facility Intake</span>
-                      </Button>
-                    )}
-
-                    {/* Details Drawer */}
-                    <Button
-                      onClick={() => {
-                        setSelectedShipment(s);
-                        setIsDetailOpen(true);
-                      }}
-                      variant="ghost"
-                      size="sm"
-                      className="h-9 text-xs text-slate-500 hover:text-slate-900"
-                    >
-                      <Info className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-
-                {/* Route Route Info Strip */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs bg-slate-50 p-3 rounded-lg border border-slate-200">
-                  <div className="flex items-center gap-1.5 text-slate-600 truncate">
-                    <Building2 className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-                    <span className="truncate">From: <strong className="text-slate-900">{s.origin_center_name || 'Origin Hub'}</strong></span>
-                  </div>
-                  <div className="flex items-center gap-1.5 text-slate-600 truncate">
-                    <Factory className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-                    <span className="truncate">To: <strong className="text-slate-900">{s.destination_recycler_name || 'Authorized Recycler Plant'}</strong></span>
-                  </div>
-                  <div className="flex items-center justify-between text-slate-600">
-                    <span>Transporter: <strong className="text-slate-900">{s.transporter_name || 'Assigned Driver'}</strong></span>
-                    {s.vehicle_number && (
-                      <span className="font-mono text-cyan-600 bg-cyan-50 border border-cyan-200 px-1.5 py-0.5 rounded text-[10px]">
-                        {s.vehicle_number}
-                      </span>
-                    )}
-                  </div>
-                </div>
+            <div className="bg-white border border-[#CBD5E1] rounded-sm overflow-hidden">
+              <div className="hidden lg:grid lg:grid-cols-[155px_1.1fr_1.4fr_115px_130px_auto] gap-4 px-4 py-2.5 bg-slate-50 border-b border-[#CBD5E1] font-mono text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
+                <span>Manifest</span>
+                <span>Cargo / Device</span>
+                <span>Route (Origin → Dest.)</span>
+                <span>Vehicle</span>
+                <span>Status</span>
+                <span className="text-right">Actions</span>
               </div>
-            ))}
+              <div className="divide-y divide-slate-200">
+                {shipments.map((s) => (
+                  <div
+                    key={s.id}
+                    className="px-4 py-3.5 grid grid-cols-1 lg:grid-cols-[155px_1.1fr_1.4fr_115px_130px_auto] gap-2.5 lg:gap-4 lg:items-center hover:bg-[#F8FAFC] transition-colors"
+                  >
+                    <div className="flex items-center justify-between gap-2 lg:block">
+                      <span className="font-mono text-xs font-bold text-[#087F8C]">
+                        {s.shipment_reference || s.shipmentReference}
+                      </span>
+                      <div className="flex items-center gap-1.5 lg:hidden">
+                        {getShipmentBadge(s.status)}
+                        <Button
+                          onClick={() => {
+                            setSelectedShipment(s);
+                            setIsDetailOpen(true);
+                          }}
+                          variant="ghost"
+                          size="sm"
+                          title="Inspect manifest"
+                          className="h-7 w-7 p-0 text-[#475569] hover:text-[#164E57]"
+                        >
+                          <Info className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-[#172033] truncate">
+                        {s.brand} {s.model || ''}
+                      </div>
+                      <div className="font-mono text-[11px] text-[#64748B] truncate">
+                        {s.waste_code || s.wasteCode}
+                      </div>
+                    </div>
+
+                    <div className="text-xs text-[#334155] space-y-0.5 min-w-0">
+                      <div className="flex items-center gap-1.5 truncate">
+                        <Building2 className="h-3 w-3 text-[#087F8C] shrink-0" />
+                        <span className="truncate">{s.origin_center_name || 'Origin Hub'}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 truncate text-[#64748B]">
+                        <Factory className="h-3 w-3 shrink-0" />
+                        <span className="truncate">{s.destination_recycler_name || 'Receiving Facility'}</span>
+                      </div>
+                    </div>
+
+                    <div className="text-xs font-mono text-[#164E57]">
+                      {s.vehicle_number || '—'}
+                    </div>
+
+                    <div className="hidden lg:block">{getShipmentBadge(s.status)}</div>
+
+                    <div className="flex flex-wrap lg:justify-end items-center gap-1.5 pt-1 lg:pt-0">
+                      {s.status === 'prepared' && (
+                        <Button
+                          onClick={() => {
+                            setSelectedShipment(s);
+                            setVehicleNumber(s.vehicle_number || '');
+                            setDispatchNotes('');
+                            setIsDispatchOpen(true);
+                          }}
+                          size="sm"
+                          className="h-8 text-xs gap-1 font-semibold bg-[#087F8C] hover:bg-[#164E57] text-white"
+                        >
+                          <Send className="h-3.5 w-3.5" />
+                          <span>Dispatch</span>
+                        </Button>
+                      )}
+
+                      {['dispatched', 'in_transit'].includes(s.status) && (
+                        <Button
+                          onClick={() => {
+                            setSelectedShipment(s);
+                            setDeliveryNotes('');
+                            setIsDeliverOpen(true);
+                          }}
+                          variant="outline"
+                          size="sm"
+                          className="h-8 text-xs border-[#087F8C]/50 text-[#164E57] hover:bg-[#E4F1F2] gap-1"
+                        >
+                          <MapPin className="h-3.5 w-3.5 text-[#087F8C]" />
+                          <span>Mark Delivered</span>
+                        </Button>
+                      )}
+
+                      {['delivered', 'in_transit'].includes(s.status) && (isRecycler || isAdmin) && (
+                        <Button
+                          onClick={() => {
+                            setSelectedShipment(s);
+                            setGatePassNumber('');
+                            setIntakeNotes('');
+                            setIsReceiveOpen(true);
+                          }}
+                          size="sm"
+                          className="h-8 text-xs gap-1 bg-[#164E57] hover:bg-[#087F8C] text-white"
+                        >
+                          <FileCheck2 className="h-3.5 w-3.5" />
+                          <span>Intake</span>
+                        </Button>
+                      )}
+
+                      <Button
+                        onClick={() => {
+                          setSelectedShipment(s);
+                          setIsDetailOpen(true);
+                        }}
+                        variant="ghost"
+                        size="sm"
+                        title="Inspect manifest"
+                        className="hidden lg:inline-flex h-8 w-8 p-0 text-[#475569] hover:text-[#164E57]"
+                      >
+                        <Info className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
 
             {/* Pagination Controls */}
             {pagination.totalPages > 1 && (

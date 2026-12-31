@@ -12,6 +12,23 @@ import { computeCanonicalEventHash, hashIdentifier } from '../services/hashing.s
 
 const router = express.Router();
 
+/**
+ * Run an async mapper over items with bounded concurrency to avoid RPC bursts.
+ */
+async function mapWithConcurrency(items, concurrency, fn) {
+  const results = new Array(items.length);
+  let nextIndex = 0;
+  const worker = async () => {
+    while (nextIndex < items.length) {
+      const current = nextIndex++;
+      results[current] = await fn(items[current], current);
+    }
+  };
+  const workers = Array.from({ length: Math.min(concurrency, items.length) }, worker);
+  await Promise.all(workers);
+  return results;
+}
+
 // ============================================================================
 // 1. GET /api/blockchain/status
 // Public / Admin status of node connectivity and contract deployment
@@ -115,9 +132,45 @@ router.get(
 
         const txRes = await db.query(selectQuery, params);
 
+        const verificationSummary = {
+          verifiedOnChain: 0,
+          historicalReceiptMissing: 0,
+          failedOnChain: 0,
+          rpcUnavailable: 0,
+          notSubmitted: 0,
+        };
+
+        const enrichedTransactions = await mapWithConcurrency(txRes.rows, 5, async (tx) => {
+          const receipt = await blockchainService.verifyTransactionReceipt(tx.transaction_hash);
+          switch (receipt.status) {
+            case 'verified_on_chain':
+              verificationSummary.verifiedOnChain += 1;
+              break;
+            case 'historical_receipt_missing':
+              verificationSummary.historicalReceiptMissing += 1;
+              break;
+            case 'failed_on_chain':
+              verificationSummary.failedOnChain += 1;
+              break;
+            case 'rpc_unavailable':
+              verificationSummary.rpcUnavailable += 1;
+              break;
+            default:
+              verificationSummary.notSubmitted += 1;
+              break;
+          }
+          return {
+            ...tx,
+            liveVerificationStatus: receipt.status,
+            liveBlockNumber: receipt.blockNumber,
+            liveContractMatch: receipt.contractMatch,
+          };
+        });
+
         return res.status(200).json({
           success: true,
-          transactions: txRes.rows,
+          transactions: enrichedTransactions,
+          verificationSummary,
           pagination: {
             total,
             page: pageNum,
@@ -204,13 +257,18 @@ router.get(
         metadata: event.operational_details || {},
       });
 
-      // 2. Query On-Chain Proof
-      const onChainResult = await blockchainService.verifyEventProof(
-        event.id,
-        canonical.dataHash,
-        event.ewaste_item_id,
-        event.event_type
-      );
+      // 2. Query On-Chain Proof and independently verify transaction receipt
+      const [onChainResult, receiptVerification] = await Promise.all([
+        blockchainService.verifyEventProof(
+          event.id,
+          canonical.dataHash,
+          event.ewaste_item_id,
+          event.event_type
+        ),
+        blockchainService.verifyTransactionReceipt(
+          event.blockchain_transaction_hash || txRecord?.transaction_hash
+        ),
+      ]);
 
       return res.status(200).json({
         success: true,
@@ -227,9 +285,13 @@ router.get(
           blockchainStatus: event.blockchain_status,
           blockchainTransactionHash: event.blockchain_transaction_hash,
           blockNumber: event.blockchain_block_number || txRecord?.block_number || null,
+          liveVerificationStatus: receiptVerification.status,
+          liveBlockNumber: receiptVerification.blockNumber,
+          liveContractMatch: receiptVerification.contractMatch,
         },
         transaction: txRecord,
         verification: onChainResult,
+        receiptVerification,
       });
     } catch (err) {
       next(err);

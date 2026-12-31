@@ -25,18 +25,24 @@ const STAGE_ICONS = {
   1: FilePlus,
   2: CalendarClock,
   3: Truck,
-  4: Building2,
-  5: Wrench,
-  6: Award,
+  4: Send,
+  5: Building2,
+  6: Microscope,
+  7: Wrench,
+  8: Layers,
+  9: Award,
 };
 
 const STAGE_ACTORS = {
-  1: 'Registered Device Owner / Customer',
-  2: 'Recycler Logistics Coordinator',
-  3: 'Authorized Collection Agent & Field Driver',
-  4: 'Recycling Facility Gate Intake Specialist',
-  5: 'QA Inspection & Dismantling Engineer',
-  6: 'Authorized Recycling Facility',
+  1: 'Consumer',
+  2: 'Consumer',
+  3: 'Collector',
+  4: 'Transporter',
+  5: 'Recycler',
+  6: 'Recycler',
+  7: 'Recycler',
+  8: 'Recycler',
+  9: 'Recycler / Public',
 };
 
 export function LifecycleTimeline({ currentStageId = 1, timelineEvents = [] }) {
@@ -63,16 +69,16 @@ export function LifecycleTimeline({ currentStageId = 1, timelineEvents = [] }) {
           <h3 className="text-sm font-bold text-[#172033] uppercase tracking-wider flex items-center gap-2">
             <span>Circular Custody Lifecycle Trail</span>
             <span className="font-mono text-xs text-[#64748B] font-normal">
-              (Stage {currentStageId} of 6)
+              (Stage {currentStageId} of {LIFECYCLE_STAGES.length})
             </span>
           </h3>
           <p className="text-xs text-[#64748B] mt-0.5">
-            Immutable chronological chain-of-custody recorded under e-waste compliance protocols.
+            Chronological chain-of-custody records and live on-chain receipt verification status.
           </p>
         </div>
         <div className="flex items-center gap-2">
           <Badge variant="emerald" className="text-xs py-0.5">
-            {currentStageId >= 6 ? 'Circularity Completed' : 'In Custody Transit'}
+            {currentStageId >= LIFECYCLE_STAGES.length ? 'Lifecycle Complete' : 'In Progress'}
           </Badge>
         </div>
       </div>
@@ -86,37 +92,70 @@ export function LifecycleTimeline({ currentStageId = 1, timelineEvents = [] }) {
           const isPending = stage.id > currentStageId;
           const event = getEventForStage(stage.id);
 
-          // Real transaction reference - do NOT fabricate if missing
+          // Real live receipt verification — NEVER label verified merely because a hash exists
           const txHash = event?.tx || event?.blockchain_transaction_hash || null;
-          const blockNumber = event?.block_number || event?.blockNumber || null;
-          const isRealBlockchain = Boolean(txHash && txHash.startsWith('0x'));
+          const blockNumber = event?.liveBlockNumber ?? event?.block_number ?? event?.blockNumber ?? null;
+          const liveStatus = event?.liveVerificationStatus || null;
+          const isVerifiedOnChain = liveStatus === 'verified_on_chain';
 
-          // Get Status Label
+          // Get Honest Status Label
           let statusBadge = (
             <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-[#F8FAFC] text-[#64748B] border border-slate-200">
               Pending
             </span>
           );
 
-          if (isCompleted) {
-            statusBadge = isRealBlockchain ? (
-              <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-[#E4F1F2] text-[#087F8C] border border-[#9ED0D5] flex items-center gap-1 font-mono">
-                <CheckCircle2 className="h-3 w-3 text-[#087F8C]" />
-                <span>On-Chain Confirmed</span>
-              </span>
-            ) : (
-              <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-1 font-mono">
-                <CheckCircle2 className="h-3 w-3 text-blue-600" />
-                <span>Ledger Verified</span>
-              </span>
-            );
-          } else if (isCurrent) {
-            statusBadge = (
-              <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1 font-mono">
-                <span className="h-1.5 w-1.5 rounded-full bg-amber-600 animate-pulse"></span>
-                <span>Active Stage</span>
-              </span>
-            );
+          if (isCompleted || isCurrent) {
+            if (liveStatus === 'verified_on_chain') {
+              statusBadge = (
+                <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-[#E4F1F2] text-[#164E57] border border-[#9ED0D5] flex items-center gap-1 font-mono">
+                  <CheckCircle2 className="h-3 w-3 text-[#087F8C]" />
+                  <span>Verified On-Chain</span>
+                </span>
+              );
+            } else if (liveStatus === 'historical_receipt_missing') {
+              statusBadge = (
+                <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-[#FEF9EC] text-[#9A6E14] border border-[#D99A25]/40 flex items-center gap-1 font-mono">
+                  <AlertCircle className="h-3 w-3 text-[#D99A25]" />
+                  <span>Historical (Missing on Chain)</span>
+                </span>
+              );
+            } else if (liveStatus === 'failed_on_chain') {
+              statusBadge = (
+                <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-[#FDF2F2] text-[#B94C45] border border-[#B94C45]/40 flex items-center gap-1 font-mono">
+                  <AlertCircle className="h-3 w-3 text-[#B94C45]" />
+                  <span>Failed On-Chain</span>
+                </span>
+              );
+            } else if (liveStatus === 'rpc_unavailable') {
+              statusBadge = (
+                <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-300 flex items-center gap-1 font-mono">
+                  <Clock className="h-3 w-3" />
+                  <span>RPC Unavailable</span>
+                </span>
+              );
+            } else if (liveStatus === 'pending') {
+              statusBadge = (
+                <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-[#FEF9EC] text-[#9A6E14] border border-[#D99A25]/40 flex items-center gap-1 font-mono">
+                  <Clock className="h-3 w-3" />
+                  <span>Pending Anchor</span>
+                </span>
+              );
+            } else if (isCompleted) {
+              statusBadge = (
+                <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 flex items-center gap-1 font-mono">
+                  <CheckCircle2 className="h-3 w-3 text-slate-500" />
+                  <span>Database Record</span>
+                </span>
+              );
+            } else {
+              statusBadge = (
+                <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1 font-mono">
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-600 animate-pulse"></span>
+                  <span>Active Stage</span>
+                </span>
+              );
+            }
           }
 
           return (
@@ -157,7 +196,7 @@ export function LifecycleTimeline({ currentStageId = 1, timelineEvents = [] }) {
                     </div>
                     <div>
                       <div className="text-xs font-bold text-[#64748B] uppercase tracking-wider">
-                        Stage {stage.id} of 6
+                        Stage {stage.id} of {LIFECYCLE_STAGES.length}
                       </div>
                       <h4 className="text-sm sm:text-base font-bold text-[#172033] leading-tight">
                         {stage.name}
@@ -198,7 +237,17 @@ export function LifecycleTimeline({ currentStageId = 1, timelineEvents = [] }) {
                       <div>
                         <span className="text-[10px] font-bold uppercase text-slate-400 block">Verification Type</span>
                         <span className="font-mono text-slate-700">
-                          {isRealBlockchain ? 'On-Chain Smart Contract Proof' : 'Cryptographic DB Hash Verified'}
+                          {isVerifiedOnChain
+                            ? 'Live On-Chain Receipt Verified'
+                            : liveStatus === 'historical_receipt_missing'
+                            ? 'Historical Hash (Missing on Active Chain)'
+                            : liveStatus === 'failed_on_chain'
+                            ? 'Transaction Reverted On-Chain'
+                            : liveStatus === 'rpc_unavailable'
+                            ? 'RPC Unavailable (Unverified)'
+                            : liveStatus === 'pending'
+                            ? 'Pending Outbox Submission'
+                            : 'Database Record Only'}
                         </span>
                       </div>
                     </div>
@@ -206,8 +255,8 @@ export function LifecycleTimeline({ currentStageId = 1, timelineEvents = [] }) {
                     {/* Blockchain Anchoring Reference */}
                     <div className="mt-2.5 p-2.5 rounded-lg bg-[#F8FAFC] border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] font-mono">
                       <div className="flex items-center gap-2 truncate flex-1">
-                        <ShieldCheck className={`h-4 w-4 ${isRealBlockchain ? 'text-[#087F8C]' : 'text-blue-600'} shrink-0`} />
-                        {isRealBlockchain ? (
+                        <ShieldCheck className={`h-4 w-4 ${isVerifiedOnChain ? 'text-[#087F8C]' : liveStatus === 'historical_receipt_missing' ? 'text-[#D99A25]' : 'text-slate-500'} shrink-0`} />
+                        {txHash ? (
                           <>
                             <span className="text-[#64748B]">Tx:</span>
                             <span className="font-semibold text-[#172033] truncate">{txHash}</span>
@@ -221,11 +270,11 @@ export function LifecycleTimeline({ currentStageId = 1, timelineEvents = [] }) {
                             </button>
                           </>
                         ) : (
-                          <span className="text-[#64748B]">Ledger State Hash: <strong className="text-[#172033]">{event?.dataHash ? event.dataHash.substring(0, 20) + '...' : 'Recorded in Custody Store'}</strong></span>
+                          <span className="text-[#64748B]">Record Hash: <strong className="text-[#172033]">{event?.dataHash ? event.dataHash.substring(0, 20) + '...' : 'Recorded in Database'}</strong></span>
                         )}
                       </div>
                       <div className="text-[#64748B] font-semibold shrink-0">
-                        {blockNumber ? `Block #${blockNumber} • ` : ''}EVM Node 31337
+                        {blockNumber != null ? `Block #${blockNumber}` : isVerifiedOnChain ? 'Verified' : 'No live receipt'}
                       </div>
                     </div>
                   </div>

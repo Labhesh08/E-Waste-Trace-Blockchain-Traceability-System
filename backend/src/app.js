@@ -14,6 +14,7 @@ import publicRouter from './routes/public.routes.js';
 import authorityRouter from './routes/authority.routes.js';
 import complaintRouter from './routes/complaint.routes.js';
 import evidenceRouter from './routes/evidence.routes.js';
+import adminRouter from './routes/admin.routes.js';
 import {
   authenticateToken,
   requireRole,
@@ -167,6 +168,7 @@ app.use('/api/public', publicRouter);
 app.use('/api/authority', authorityRouter);
 app.use('/api/complaints', complaintRouter);
 app.use('/api/evidence', evidenceRouter);
+app.use('/api/admin', adminRouter);
 
 // Protected Verification Endpoints (used for RBAC testing & authorization verification)
 app.get('/api/protected/profile', authenticateToken, (req, res) => {
