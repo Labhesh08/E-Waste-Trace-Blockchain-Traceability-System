@@ -2,14 +2,18 @@ import os
 from PIL import Image, ImageDraw, ImageFont
 
 SLIDES = [
-    ("screenshots/phase3/landing-hero-1440.png", "01 / 08  —  Editorial Hero & Animated Traceability Schematic"),
-    ("screenshots/phase3/consumer-1440.png", "02 / 08  —  Consumer Workspace: Registered Devices & Custody Feed"),
-    ("screenshots/phase3/collector-1440.png", "03 / 08  —  Collector Hub: Dispatch Table & Operational Strip"),
-    ("screenshots/phase4/transporter-1440.png", "04 / 08  —  Transporter Fleet: Inter-Facility Manifests"),
-    ("screenshots/phase4/recycler-1440.png", "05 / 08  —  Recycler Plant: Queue Strip & Mass-Balanced Yields"),
-    ("screenshots/phase4/authority-1440.png", "06 / 08  —  Authority Desk: Complaint Investigations"),
-    ("screenshots/phase4/admin-1440.png", "07 / 08  —  Admin Console: Live On-Chain Receipt Verification"),
-    ("screenshots/phase2/certificate-desktop.png", "08 / 08  —  Print-to-PDF Certificate & Zero-PII QR Passport"),
+    ("docs/screenshots/01-landing/01-hero.png", "01 / 12  —  Editorial Hero & Animated Traceability Schematic"),
+    ("docs/screenshots/02-auth-demo/03-demo-portal.png", "02 / 12  —  Isolated 6-Role Interactive Demo Portal"),
+    ("docs/screenshots/03-consumer/01-dashboard.png", "03 / 12  —  Consumer Workspace & Custody Activity"),
+    ("docs/screenshots/03-consumer/02-register-device.png", "04 / 12  —  Register Electronic Device"),
+    ("docs/screenshots/02-auth-demo/04-quick-guide-modal.png", "05 / 12  —  Quick Guide & Blockchain Proof Legend"),
+    ("docs/screenshots/04-collector/01-dashboard.png", "06 / 12  —  Collector Hub: Dispatch & Handover Queue"),
+    ("docs/screenshots/05-transporter/01-dashboard.png", "07 / 12  —  Transporter Fleet: Inter-Facility Manifests"),
+    ("docs/screenshots/06-recycler/01-dashboard.png", "08 / 12  —  Recycler Plant: Inspection & Recovery Yields"),
+    ("docs/screenshots/07-authority/01-investigations.png", "09 / 12  —  Authority Desk: Complaint Investigations"),
+    ("docs/screenshots/08-admin/01-blockchain-proofs.png", "10 / 12  —  Admin Console: Live On-Chain Receipt Audit"),
+    ("docs/screenshots/09-passports-verification/02-public-passport.png", "11 / 12  —  Zero-PII Public QR Device Passport"),
+    ("docs/screenshots/09-passports-verification/04-certificate-view.png", "12 / 12  —  Print-to-PDF Operational Certificate"),
 ]
 
 TARGET_W, TARGET_H = 960, 600
@@ -27,19 +31,13 @@ except Exception:
 frames = []
 for path, caption in SLIDES:
     if not os.path.exists(path):
+        print(f"MISSING_SLIDE: {path}")
         continue
     img = Image.open(path).convert("RGB")
-    # Crop top portion preserving aspect ratio before resizing
     w, h = img.size
     desired_ratio = TARGET_W / (TARGET_H - BAR_H)
     crop_h = min(h, int(w / desired_ratio))
-    if path.endswith("certificate-desktop.png"):
-        top = max(0, (h - crop_h) // 2 + 120)
-        if top + crop_h > h:
-            top = h - crop_h
-        img = img.crop((0, top, w, top + crop_h))
-    else:
-        img = img.crop((0, 0, w, crop_h))
+    img = img.crop((0, 0, w, crop_h))
     img = img.resize((TARGET_W, TARGET_H - BAR_H), Image.Resampling.LANCZOS)
 
     canvas = Image.new("RGB", (TARGET_W, TARGET_H), (22, 78, 87))
@@ -50,8 +48,7 @@ for path, caption in SLIDES:
     draw.text((TARGET_W - 132, 13), "E-Waste Trace", fill=(137, 208, 215), font=font_sm)
     canvas.paste(img, (0, BAR_H))
 
-    # Quantize to 128-color adaptive palette for crisp text + small file size
-    pal = canvas.convert("P", palette=Image.Palette.ADAPTIVE, colors=128)
+    pal = canvas.convert("P", palette=Image.Palette.ADAPTIVE, colors=96)
     frames.append(pal)
 
 frames[0].save(
