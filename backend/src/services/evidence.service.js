@@ -12,11 +12,12 @@ export const ALLOWED_EVIDENCE_MIME_TYPES = new Set([
 ]);
 
 /**
- * Returns the active evidence storage driver: 'local' (default) or 's3' (AWS S3 / Cloudflare R2).
+ * Returns the active evidence storage driver: 'local' (default), 'postgres' (BYTEA), or 's3' (AWS S3 / Cloudflare R2).
  */
 export function getEvidenceStorageDriver() {
   const raw = String(process.env.EVIDENCE_STORAGE_DRIVER || 'local').trim().toLowerCase();
   if (raw === 'r2' || raw === 's3') return 's3';
+  if (raw === 'postgres' || raw === 'postgresql' || raw === 'pg') return 'postgres';
   return 'local';
 }
 
@@ -257,7 +258,10 @@ export async function saveEvidenceFile({
   const sha256Hash = computeEvidenceHash(buffer);
   const storageKey = generateEvidenceStorageKey(scope, metaCheck.safeExtension, workspaceId);
 
-  if (driver === 's3') {
+  if (driver === 'postgres') {
+    // Binary is persisted transactionally inside `evidence_blobs` by the caller
+    // alongside `evidence_attachments` metadata (zero orphan risk).
+  } else if (driver === 's3') {
     const signed = buildSigV4Request({
       method: 'PUT',
       storageKey,
@@ -295,9 +299,15 @@ export async function readAndVerifyEvidenceFile({
   expectedHash,
   storageRoot = getEvidenceStorageRoot(),
   driver = getEvidenceStorageDriver(),
+  bufferOverride = null,
 }) {
   let buffer;
-  if (driver === 's3') {
+  if (driver === 'postgres' || Buffer.isBuffer(bufferOverride)) {
+    if (!Buffer.isBuffer(bufferOverride) || bufferOverride.length === 0) {
+      throw new Error('Stored PostgreSQL evidence blob is missing or empty.');
+    }
+    buffer = bufferOverride;
+  } else if (driver === 's3') {
     const signed = buildSigV4Request({
       method: 'GET',
       storageKey,
@@ -328,7 +338,7 @@ export async function readAndVerifyEvidenceFile({
  * Deletes a single evidence object (rollback on failed DB write or demo workspace purge).
  */
 export async function deleteEvidenceFile(storageKey, { storageRoot = getEvidenceStorageRoot(), driver = getEvidenceStorageDriver() } = {}) {
-  if (!storageKey) return;
+  if (!storageKey || driver === 'postgres') return;
   if (driver === 's3') {
     const signed = buildSigV4Request({ method: 'DELETE', storageKey });
     await fetch(signed.url, { method: 'DELETE', headers: signed.headers }).catch(() => {});

@@ -60,7 +60,15 @@ app.use(cors({
 }));
 
 // 3. Body Parsers with conservative payload limits
-app.use(express.json({ limit: '100kb' }));
+// Skip the global 100kb JSON parser on /api/evidence/upload so its route-level
+// 15mb parser can handle validated PDF/image uploads (capped at 1MB in demo mode).
+const defaultJsonParser = express.json({ limit: '100kb' });
+app.use((req, res, next) => {
+  if (req.method === 'POST' && req.path === '/api/evidence/upload') {
+    return next();
+  }
+  return defaultJsonParser(req, res, next);
+});
 app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 
 // 4. Cookie Parser

@@ -5,7 +5,7 @@ import { deleteWorkspaceEvidenceFiles } from './evidence.service.js';
 
 export const DEMO_SESSION_TTL_MINUTES = 30;
 const DEFAULT_CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
-const DEFAULT_MAX_ACTIVE_WORKSPACES = 50;
+const DEFAULT_MAX_ACTIVE_WORKSPACES = 20;
 
 function getMaxActiveWorkspaces() {
   const n = Number.parseInt(process.env.DEMO_MAX_ACTIVE_WORKSPACES || String(DEFAULT_MAX_ACTIVE_WORKSPACES), 10);
@@ -219,12 +219,13 @@ async function seedWorkspaceData(client, workspaceId, workspaceCode) {
  * Safe when called with RLS bypass context inside a transaction.
  */
 async function deleteWorkspaceRows(client, workspaceId) {
-  // Collect evidence storage keys before deleting rows
   const evKeysRes = await client.query(
-    `SELECT storage_key FROM evidence_attachments WHERE workspace_id = $1`,
+    `SELECT storage_key, storage_driver FROM evidence_attachments WHERE workspace_id = $1`,
     [workspaceId]
   );
-  const storageKeys = evKeysRes.rows.map((r) => r.storage_key);
+  const storageKeys = evKeysRes.rows
+    .filter((r) => r.storage_driver !== 'postgres')
+    .map((r) => r.storage_key);
 
   const itemIdsRes = await client.query(
     `SELECT id FROM ewaste_items WHERE workspace_id = $1`,
@@ -232,6 +233,7 @@ async function deleteWorkspaceRows(client, workspaceId) {
   );
   const itemIds = itemIdsRes.rows.map((r) => r.id);
 
+  await client.query(`DELETE FROM evidence_blobs WHERE workspace_id = $1`, [workspaceId]);
   await client.query(`DELETE FROM evidence_attachments WHERE workspace_id = $1`, [workspaceId]);
   await client.query(
     `DELETE FROM complaint_evidence WHERE complaint_id IN (SELECT id FROM complaints WHERE workspace_id = $1)`,

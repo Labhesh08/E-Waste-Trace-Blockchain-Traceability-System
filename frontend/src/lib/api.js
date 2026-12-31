@@ -1,7 +1,9 @@
 import axios from 'axios';
 
+const defaultBaseUrl = import.meta.env.PROD ? '/api' : 'http://127.0.0.1:5088/api';
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || 'http://127.0.0.1:5088/api',
+  baseURL: import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || defaultBaseUrl,
   withCredentials: true, // Send & receive HttpOnly cookies cleanly
   headers: {
     'Content-Type': 'application/json',

@@ -1,5 +1,4 @@
 import express from 'express';
-import fs from 'node:fs/promises';
 import path from 'node:path';
 import db from '../db/index.js';
 import { ROLES } from '../constants/roles.js';
@@ -7,6 +6,7 @@ import { authenticateToken } from '../middleware/auth.js';
 import {
   ALLOWED_EVIDENCE_MIME_TYPES,
   MAX_EVIDENCE_SIZE_BYTES,
+  getEvidenceStorageDriver,
   saveEvidenceFile,
   readAndVerifyEvidenceFile,
   deleteEvidenceFile,
@@ -26,7 +26,9 @@ const ALLOWED_SCOPES = new Set([
 
 // ============================================================================
 // POST /api/evidence/upload
-// Authenticated upload using JSON base64 payload (up to 10 MB decoded)
+// Authenticated upload using JSON base64 payload.
+// Supports `local`, `s3`/`r2`, and atomic `postgres` BYTEA storage drivers.
+// Enforces concurrency-safe demo quotas via pg_advisory_xact_lock.
 // ============================================================================
 router.post(
   '/upload',
@@ -86,27 +88,13 @@ router.post(
       const cleanBase64 = contentBase64.includes(',') ? contentBase64.split(',').pop() : contentBase64;
       const buffer = Buffer.from(cleanBase64, 'base64');
       const isDemo = Boolean(req.user?.isDemo);
-      const demoMaxBytes = Number.parseInt(process.env.DEMO_MAX_EVIDENCE_SIZE_BYTES || String(2 * 1024 * 1024), 10);
+      const demoMaxBytes = Number.parseInt(process.env.DEMO_MAX_EVIDENCE_SIZE_BYTES || String(1 * 1024 * 1024), 10);
       const effectiveMaxBytes = isDemo ? Math.min(MAX_EVIDENCE_SIZE_BYTES, demoMaxBytes) : MAX_EVIDENCE_SIZE_BYTES;
       if (buffer.length === 0 || buffer.length > effectiveMaxBytes) {
         return res.status(400).json({
           error: 'Bad Request',
           message: `Evidence file size must be between 1 byte and ${(effectiveMaxBytes / (1024 * 1024)).toFixed(effectiveMaxBytes % (1024 * 1024) === 0 ? 0 : 1)} MB${isDemo ? ' in demo mode' : ''}.`,
         });
-      }
-
-      if (isDemo && req.user.workspaceId) {
-        const maxDemoFiles = Number.parseInt(process.env.DEMO_MAX_EVIDENCE_PER_WORKSPACE || '10', 10);
-        const countRes = await db.query(
-          'SELECT COUNT(*)::int AS count FROM evidence_attachments WHERE workspace_id = $1',
-          [req.user.workspaceId]
-        );
-        if ((countRes.rows[0]?.count || 0) >= maxDemoFiles) {
-          return res.status(429).json({
-            error: 'Demo Storage Limit Reached',
-            message: `Demo workspaces are limited to ${maxDemoFiles} evidence attachments. Reset your sandbox to upload more.`,
-          });
-        }
       }
 
       // Authorization check on linked item when provided
@@ -121,50 +109,116 @@ router.post(
       }
 
       const safeDisplayName = path.basename(String(originalFilename || 'evidence.bin')).slice(0, 255);
+      const driver = getEvidenceStorageDriver();
+      const safeVisibility = ['restricted', 'organization', 'authority_only'].includes(visibility)
+        ? visibility
+        : 'restricted';
+      const maxDemoFiles = Number.parseInt(process.env.DEMO_MAX_EVIDENCE_PER_WORKSPACE || '5', 10);
+      const maxDemoTotalBytes = Number.parseInt(process.env.DEMO_MAX_TOTAL_EVIDENCE_BYTES || String(100 * 1024 * 1024), 10);
 
+      // Validate magic bytes & compute SHA-256 before writing
       const saved = await saveEvidenceFile({
         buffer,
         scope: normalizedScope,
         originalName: safeDisplayName,
         mimeType: normalizedMime,
         workspaceId: req.user.workspaceId || null,
+        driver,
       });
 
-      let insertRes;
+      let insertRow;
       try {
-        insertRes = await db.query(
-          `INSERT INTO evidence_attachments (
-             ewaste_item_id, journey_event_id, complaint_id, scope,
-             original_filename, mime_type, size_bytes, sha256_hash,
-             storage_key, visibility, uploaded_by, notes
-           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-           RETURNING id, ewaste_item_id, journey_event_id, complaint_id, scope,
-                     original_filename, mime_type, size_bytes, sha256_hash,
-                     visibility, uploaded_by, notes, created_at`,
-          [
-            ewasteItemId,
-            journeyEventId,
-            complaintId,
-            normalizedScope,
-            safeDisplayName,
-            saved.mimeType,
-            saved.sizeBytes,
-            saved.sha256Hash,
-            saved.storageKey,
-            ['restricted', 'organization', 'authority_only'].includes(visibility) ? visibility : 'restricted',
-            req.user.id,
-            notes ? String(notes).slice(0, 1000) : null,
-          ]
-        );
+        insertRow = await db.withTransaction(async (client) => {
+          if (isDemo && req.user.workspaceId) {
+            // Serialize concurrent demo evidence uploads for rock-solid quota enforcement
+            await client.query(`SELECT pg_advisory_xact_lock(hashtext('demo_evidence_quota'))`);
+
+            const wsCountRes = await client.query(
+              'SELECT COUNT(*)::int AS count FROM evidence_attachments WHERE workspace_id = $1',
+              [req.user.workspaceId]
+            );
+            if ((wsCountRes.rows[0]?.count || 0) >= maxDemoFiles) {
+              const err = new Error(
+                `Demo workspaces are limited to ${maxDemoFiles} evidence attachments. Reset your sandbox to upload more.`
+              );
+              err.statusCode = 429;
+              err.code = 'DEMO_WORKSPACE_FILE_LIMIT';
+              throw err;
+            }
+
+            // Scalar aggregate total across ALL demo workspaces (including unpurged expired rows)
+            // using transaction-local bypass ONLY for this COUNT/SUM check — never leaks rows.
+            await client.query(`SELECT set_config('app.bypass_rls', 'true', true)`);
+            const aggRes = await client.query(
+              `SELECT COALESCE(SUM(size_bytes), 0)::bigint AS total_bytes
+               FROM evidence_attachments
+               WHERE workspace_id IS NOT NULL`
+            );
+            await client.query(`SELECT set_config('app.bypass_rls', 'false', true)`);
+
+            const currentTotal = Number(aggRes.rows[0]?.total_bytes || 0);
+            if (currentTotal + saved.sizeBytes > maxDemoTotalBytes) {
+              const err = new Error(
+                'Aggregate demo evidence storage capacity reached. Please retry after expired sandboxes are cleaned up.'
+              );
+              err.statusCode = 503;
+              err.code = 'DEMO_AGGREGATE_STORAGE_LIMIT';
+              throw err;
+            }
+          }
+
+          const metaInsert = await client.query(
+            `INSERT INTO evidence_attachments (
+               ewaste_item_id, journey_event_id, complaint_id, scope,
+               original_filename, mime_type, size_bytes, sha256_hash,
+               storage_key, storage_driver, visibility, uploaded_by, notes
+             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+             RETURNING id, ewaste_item_id, journey_event_id, complaint_id, scope,
+                       original_filename, mime_type, size_bytes, sha256_hash,
+                       storage_driver, visibility, uploaded_by, notes, created_at`,
+            [
+              ewasteItemId,
+              journeyEventId,
+              complaintId,
+              normalizedScope,
+              safeDisplayName,
+              saved.mimeType,
+              saved.sizeBytes,
+              saved.sha256Hash,
+              saved.storageKey,
+              driver,
+              safeVisibility,
+              req.user.id,
+              notes ? String(notes).slice(0, 1000) : null,
+            ]
+          );
+
+          const row = metaInsert.rows[0];
+          if (driver === 'postgres') {
+            await client.query(
+              `INSERT INTO evidence_blobs (evidence_id, workspace_id, content, byte_size)
+               VALUES ($1, $2, $3, $4)`,
+              [row.id, req.user.workspaceId || null, buffer, saved.sizeBytes]
+            );
+          }
+          return row;
+        });
       } catch (dbErr) {
-        // Prevent orphaned evidence files when the database write fails (local or S3/R2)
-        await deleteEvidenceFile(saved.storageKey).catch(() => {});
+        if (driver !== 'postgres') {
+          await deleteEvidenceFile(saved.storageKey, { driver }).catch(() => {});
+        }
+        if (dbErr.code === 'DEMO_WORKSPACE_FILE_LIMIT') {
+          return res.status(429).json({ error: 'Demo Storage Limit Reached', message: dbErr.message });
+        }
+        if (dbErr.code === 'DEMO_AGGREGATE_STORAGE_LIMIT') {
+          return res.status(503).json({ error: 'Demo Storage Capacity Reached', message: dbErr.message });
+        }
         throw dbErr;
       }
 
       return res.status(201).json({
         success: true,
-        evidence: insertRes.rows[0],
+        evidence: insertRow,
       });
     } catch (err) {
       if (err.message?.includes('signature') || err.message?.includes('Unsupported evidence')) {
@@ -177,7 +231,7 @@ router.post(
 
 // ============================================================================
 // GET /api/evidence/item/:itemId
-// Lists authorized evidence metadata for an item (never exposes storage_key)
+// Lists authorized evidence metadata for an item (never exposes storage_key or BYTEA)
 // ============================================================================
 router.get('/item/:itemId', authenticateToken, async (req, res, next) => {
   try {
@@ -201,7 +255,7 @@ router.get('/item/:itemId', authenticateToken, async (req, res, next) => {
     const result = await db.query(
       `SELECT id, ewaste_item_id, journey_event_id, complaint_id, scope,
               original_filename, mime_type, size_bytes, sha256_hash,
-              visibility, uploaded_by, notes, created_at
+              storage_driver, visibility, uploaded_by, notes, created_at
        FROM evidence_attachments
        WHERE ewaste_item_id = $1
        ORDER BY created_at DESC`,
@@ -219,7 +273,7 @@ router.get('/item/:itemId', authenticateToken, async (req, res, next) => {
 
 // ============================================================================
 // GET /api/evidence/:id/download
-// Protected download with live SHA-256 tamper check
+// Protected download with live SHA-256 tamper check (returns HTTP 409 on mismatch)
 // ============================================================================
 router.get('/:id/download', authenticateToken, async (req, res, next) => {
   try {
@@ -232,9 +286,10 @@ router.get('/:id/download', authenticateToken, async (req, res, next) => {
 
     const { id } = req.params;
     const metaRes = await db.query(
-      `SELECT ea.*, ei.owner_id AS item_owner_id
+      `SELECT ea.*, ei.owner_id AS item_owner_id, eb.content AS blob_content
        FROM evidence_attachments ea
        LEFT JOIN ewaste_items ei ON ea.ewaste_item_id = ei.id
+       LEFT JOIN evidence_blobs eb ON eb.evidence_id = ea.id
        WHERE ea.id = $1`,
       [id]
     );
@@ -254,9 +309,12 @@ router.get('/:id/download', authenticateToken, async (req, res, next) => {
       return res.status(403).json({ error: 'Forbidden', message: 'Access denied.' });
     }
 
+    const effectiveDriver = record.storage_driver || getEvidenceStorageDriver();
     const fileResult = await readAndVerifyEvidenceFile({
       storageKey: record.storage_key,
       expectedHash: record.sha256_hash,
+      driver: effectiveDriver,
+      bufferOverride: effectiveDriver === 'postgres' ? record.blob_content : null,
     });
 
     if (!fileResult.integrityValid) {
@@ -267,12 +325,12 @@ router.get('/:id/download', authenticateToken, async (req, res, next) => {
     }
 
     res.setHeader('Content-Type', record.mime_type);
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('X-Evidence-SHA256', fileResult.actualHash);
-    res.setHeader('Content-Disposition', `attachment; filename="${path.basename(record.original_filename).replace(/["\r\n]/g, '')}"`);
+    res.setHeader('Content-Disposition', `attachment; filename="${record.original_filename.replace(/"/g, '')}"`);
+    res.setHeader('X-Content-SHA256', fileResult.actualHash);
+    res.setHeader('Cache-Control', 'no-store, private');
     return res.status(200).send(fileResult.buffer);
   } catch (err) {
-    if (err.code === 'ENOENT') {
+    if (err.code === 'ENOENT' || err.message?.includes('missing or empty')) {
       return res.status(404).json({ error: 'Not Found', message: 'Evidence file is missing from storage.' });
     }
     next(err);
