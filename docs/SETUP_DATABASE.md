@@ -88,7 +88,7 @@ If you prefer applying the schema directly through the Supabase web dashboard:
 
 1. In your Supabase dashboard, click **SQL Editor** in the left navigation.
 2. Click **New Query**.
-3. Open the consolidated [`database/schema.sql`](file:///c:/Users/labhe/OneDrive/Desktop/Blockchain%20Cp/database/schema.sql) file in your IDE.
+3. Open the consolidated [`database/schema.sql`](file:///<PROJECT_ROOT>) file in your IDE.
 4. Copy the entire file contents and paste them into the Supabase SQL Editor.
 5. Click **Run** (green button).
 6. Verify that 9 tables appear in your **Table Editor**:
@@ -102,7 +102,7 @@ If you prefer applying the schema directly through the Supabase web dashboard:
    - `recycling_certificates`
    - `blockchain_transactions`
    - `schema_migrations`
-7. If you want sample data, create another query, paste the contents of [`database/seed.sql`](file:///c:/Users/labhe/OneDrive/Desktop/Blockchain%20Cp/database/seed.sql), and click **Run**.
+7. If you want sample data, create another query, paste the contents of [`database/seed.sql`](file:///<PROJECT_ROOT>), and click **Run**.
 
 ---
 

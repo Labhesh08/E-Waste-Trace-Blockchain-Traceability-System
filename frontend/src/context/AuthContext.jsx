@@ -113,13 +113,15 @@ export function AuthProvider({ children }) {
   /**
    * Enter a short-lived server-issued isolated demo workspace (requires ENABLE_DEMO_MODE=true)
    */
-  const enterDemoRole = async (role, { newWorkspace = false } = {}) => {
+  const enterDemoRole = async (role, { newWorkspace = false, deferState = false } = {}) => {
     setAuthError(null);
     try {
       const res = await api.post('/auth/demo-session', { role, newWorkspace });
       if (res.data && res.data.user) {
-        setUser(res.data.user);
         setSessionHint(true);
+        if (!deferState) {
+          setUser(res.data.user);
+        }
         return res.data.user;
       }
       throw new Error('Could not start demo session.');

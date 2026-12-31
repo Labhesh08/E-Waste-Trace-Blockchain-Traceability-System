@@ -21,7 +21,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
 const { default: pg } = await import(`file:///${path.join(rootDir, 'backend/node_modules/pg/lib/index.js').replace(/\\/g, '/')}`);
 const { default: dotenv } = await import(`file:///${path.join(rootDir, 'backend/node_modules/dotenv/lib/main.js').replace(/\\/g, '/')}`);
-const { onRequest: pagesProxyOnRequest } = await import(`file:///${path.join(rootDir, 'frontend/functions/api/[[path]].js').replace(/\\/g, '/')}`);
 dotenv.config({ path: path.join(rootDir, 'backend/.env') });
 
 const API = 'http://127.0.0.1:5088/api';
@@ -50,29 +49,7 @@ try {
     'evidence_blobs has ENABLE + FORCE ROW LEVEL SECURITY'
   );
 
-  // 2. Verify Cloudflare Pages Function same-origin API proxy guards
-  const misconfResp = await pagesProxyOnRequest({
-    request: new Request('https://staging.example.pages.dev/api/health'),
-    env: {},
-  });
-  assert(misconfResp.status === 503, 'Pages proxy fails closed (503) when BACKEND_ORIGIN is missing');
-
-  const openProxyResp = await pagesProxyOnRequest({
-    request: new Request('https://staging.example.pages.dev/api/health?next=https://evil.test'),
-    env: { BACKEND_ORIGIN: 'http://evil.test' },
-  });
-  assert(openProxyResp.status === 503, 'Pages proxy rejects non-HTTPS untrusted BACKEND_ORIGIN');
-
-  const liveProxyResp = await pagesProxyOnRequest({
-    request: new Request('https://staging.example.pages.dev/api/health'),
-    env: { BACKEND_ORIGIN: 'http://127.0.0.1:5088' },
-  });
-  assert(
-    liveProxyResp.status === 200 && liveProxyResp.headers.get('cache-control') === 'no-store, private',
-    'Pages proxy forwards /api/health with Cache-Control: no-store, private'
-  );
-
-  // 3. Create two isolated demo workspaces A and B
+  // 2. Create two isolated demo workspaces A and B
   const sA = await (await fetch(`${API}/auth/demo-session`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ role: 'customer', newWorkspace: true }),

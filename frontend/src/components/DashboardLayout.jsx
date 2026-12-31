@@ -502,8 +502,8 @@ export function DashboardLayout({ children, currentRole, title, subtitle, action
                 onChange={async (e) => {
                   const nextRole = e.target.value;
                   try {
-                    const nextUser = await enterDemoRole(nextRole);
-                    navigate(getRoleDashboardPath(nextUser.role));
+                    const nextUser = await enterDemoRole(nextRole, { deferState: true });
+                    window.location.assign(getRoleDashboardPath(nextUser.role));
                   } catch {
                     // keep current session
                   }

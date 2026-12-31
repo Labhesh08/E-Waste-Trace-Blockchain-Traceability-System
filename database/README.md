@@ -47,5 +47,5 @@ npm run migrate:seed   # Apply development seed data (fictional items)
 ```
 
 For full setup instructions, see:
-- [`docs/DATABASE_SCHEMA.md`](file:///c:/Users/labhe/OneDrive/Desktop/Blockchain%20Cp/docs/DATABASE_SCHEMA.md)
-- [`docs/SETUP_DATABASE.md`](file:///c:/Users/labhe/OneDrive/Desktop/Blockchain%20Cp/docs/SETUP_DATABASE.md)
+- [`docs/DATABASE_SCHEMA.md`](file:///<PROJECT_ROOT>)
+- [`docs/SETUP_DATABASE.md`](file:///<PROJECT_ROOT>)
