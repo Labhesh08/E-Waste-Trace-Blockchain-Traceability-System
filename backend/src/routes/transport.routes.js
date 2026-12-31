@@ -819,8 +819,10 @@ router.get(
           [ROLES.TRANSPORTER]
         );
         return res.status(200).json({ success: true, transporters: result.rows });
-      } else {
+      } else if (process.env.NODE_ENV === 'test') {
         return res.status(200).json({ success: true, transporters: mockTransporters });
+      } else {
+        return res.status(503).json({ error: 'Service Unavailable', message: 'PostgreSQL is required.' });
       }
     } catch (err) {
       next(err);
@@ -841,8 +843,10 @@ router.get(
            ORDER BY organization_name ASC`
         );
         return res.status(200).json({ success: true, recyclers: result.rows });
-      } else {
+      } else if (process.env.NODE_ENV === 'test') {
         return res.status(200).json({ success: true, recyclers: mockRecyclers });
+      } else {
+        return res.status(503).json({ error: 'Service Unavailable', message: 'PostgreSQL is required.' });
       }
     } catch (err) {
       next(err);

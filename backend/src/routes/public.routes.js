@@ -551,8 +551,8 @@ const MOCK_CERTIFICATES = [
     device_type: 'mobile_phone',
     brand: 'Apple',
     model: 'iPhone 11 Pro 64GB',
-    recycler_name: 'EcoTech Recyclers Pvt Ltd (Plant #4)',
-    registration_or_license_reference: 'CPCB/E-WASTE/2021/KA-0492',
+    recycler_name: 'Sample Recycling Facility (Test Fixture)',
+    registration_or_license_reference: 'TEST-FIXTURE-REF-001',
     recovered_materials: [
       { materialType: 'copper', quantityGrams: 18, purityPercentage: 99.1 },
       { materialType: 'cobalt', quantityGrams: 10, purityPercentage: 98.4 },

@@ -1,7 +1,7 @@
 import express from 'express';
 import db from '../db/index.js';
 import { ROLES } from '../constants/roles.js';
-import { authenticateToken, requireRole } from '../middleware/auth.js';
+import { authenticateToken, requireRole, blockDemoAdminMutation } from '../middleware/auth.js';
 import { blockchainService } from '../services/blockchain.service.js';
 import {
   anchorJourneyEvent,
@@ -307,6 +307,7 @@ router.post(
   '/events/:eventId/submit',
   authenticateToken,
   requireRole(ROLES.ADMIN),
+  blockDemoAdminMutation,
   async (req, res, next) => {
     try {
       const { eventId } = req.params;
@@ -396,6 +397,7 @@ router.post(
   '/outbox/process',
   authenticateToken,
   requireRole(ROLES.ADMIN),
+  blockDemoAdminMutation,
   async (req, res, next) => {
     try {
       if (!db.isConfigured()) {

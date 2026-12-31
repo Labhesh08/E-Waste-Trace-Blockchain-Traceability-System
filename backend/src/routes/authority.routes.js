@@ -285,8 +285,10 @@ router.get('/cases', async (req, res, next) => {
         ORDER BY ic.created_at DESC
       `);
       return res.status(200).json({ success: true, cases: result.rows });
-    } else {
+    } else if (process.env.NODE_ENV === 'test') {
       return res.status(200).json({ success: true, cases: getMockCases() });
+    } else {
+      return res.status(503).json({ error: 'Service Unavailable', message: 'PostgreSQL is required.' });
     }
   } catch (err) {
     next(err);
@@ -458,8 +460,10 @@ router.get('/audit-logs', async (req, res, next) => {
         LIMIT 100
       `);
       return res.status(200).json({ success: true, auditLogs: result.rows });
-    } else {
+    } else if (process.env.NODE_ENV === 'test') {
       return res.status(200).json({ success: true, auditLogs: getMockAuditLogs() });
+    } else {
+      return res.status(503).json({ error: 'Service Unavailable', message: 'PostgreSQL is required.' });
     }
   } catch (err) {
     next(err);
@@ -481,8 +485,10 @@ router.get('/observations', async (req, res, next) => {
         LIMIT 50
       `);
       return res.status(200).json({ success: true, observations: result.rows });
-    } else {
+    } else if (process.env.NODE_ENV === 'test') {
       return res.status(200).json({ success: true, observations: getMockObservations() });
+    } else {
+      return res.status(503).json({ error: 'Service Unavailable', message: 'PostgreSQL is required.' });
     }
   } catch (err) {
     next(err);

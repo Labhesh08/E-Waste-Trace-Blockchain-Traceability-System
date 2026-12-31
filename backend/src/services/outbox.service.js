@@ -60,6 +60,12 @@ export async function enqueueOutboxJob({
       ? `register_item:${ewasteItemId}`
       : `anchor_event:${journeyEventId}`;
 
+  // Never queue synthetic demo workspace records for real on-chain submission (protects testnet ETH / RPC quota)
+  const activeRls = typeof db.getRlsContext === 'function' ? db.getRlsContext() : null;
+  if (activeRls?.workspaceId) {
+    return { created: false, skippedDemo: true, job: null };
+  }
+
   const executor = client ? client.query.bind(client) : db.query.bind(db);
 
   const result = await executor(
@@ -116,6 +122,7 @@ export async function claimOutboxJobs(batchSize = DEFAULT_BATCH_SIZE) {
          SELECT id
          FROM blockchain_outbox
          WHERE status IN ('pending', 'failed')
+           AND workspace_id IS NULL
            AND attempts < max_attempts
            AND next_attempt_at <= CURRENT_TIMESTAMP
          ORDER BY

@@ -1005,8 +1005,10 @@ router.get(
           [ROLES.COLLECTOR]
         );
         return res.status(200).json({ success: true, collectors: result.rows });
-      } else {
+      } else if (process.env.NODE_ENV === 'test') {
         return res.status(200).json({ success: true, collectors: mockCollectors });
+      } else {
+        return res.status(503).json({ error: 'Service Unavailable', message: 'PostgreSQL is required.' });
       }
     } catch (err) {
       next(err);
@@ -1024,8 +1026,10 @@ router.get('/centers', authenticateToken, async (req, res, next) => {
          ORDER BY name ASC`
       );
       return res.status(200).json({ success: true, centers: result.rows });
-    } else {
+    } else if (process.env.NODE_ENV === 'test') {
       return res.status(200).json({ success: true, centers: mockCenters });
+    } else {
+      return res.status(503).json({ error: 'Service Unavailable', message: 'PostgreSQL is required.' });
     }
   } catch (err) {
     next(err);

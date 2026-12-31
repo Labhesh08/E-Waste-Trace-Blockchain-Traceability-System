@@ -1,0 +1,71 @@
+# Render Free Blueprint — E-Waste Trace Staging API (No secrets committed)
+# Provision only after explicit user approval.
+services:
+  - type: web
+    name: ewaste-trace-staging-api
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: false
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: COOKIE_SAMESITE
+        value: none
+      - key: DB_POOL_MAX
+        value: "5"
+      - key: ENABLE_DEMO_MODE
+        value: "true"
+      - key: DEMO_MAX_ACTIVE_WORKSPACES
+        value: "50"
+      - key: DEMO_MAX_EVIDENCE_PER_WORKSPACE
+        value: "10"
+      - key: DEMO_MAX_EVIDENCE_SIZE_BYTES
+        value: "2097152"
+      - key: DEMO_CLEANUP_INTERVAL_MS
+        value: "300000"
+      - key: OUTBOX_POLL_INTERVAL_MS
+        value: "5000"
+      - key: OUTBOX_IDLE_INTERVAL_MS
+        value: "300000"
+      - key: DISABLE_OUTBOX_WORKER
+        value: "true"
+      - key: EVIDENCE_STORAGE_DRIVER
+        value: r2
+      - key: EVIDENCE_S3_REGION
+        value: auto
+      - key: EVIDENCE_S3_FORCE_PATH_STYLE
+        value: "true"
+      - key: BLOCKCHAIN_NETWORK
+        value: sepolia
+      - key: BLOCKCHAIN_CHAIN_ID
+        value: "11155111"
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: PUBLIC_APP_URL
+        sync: false
+      - key: EVIDENCE_S3_ENDPOINT
+        sync: false
+      - key: EVIDENCE_S3_BUCKET
+        sync: false
+      - key: EVIDENCE_S3_ACCESS_KEY_ID
+        sync: false
+      - key: EVIDENCE_S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: BLOCKCHAIN_RPC_URL
+        sync: false
+      - key: BLOCKCHAIN_CONTRACT_ADDRESS
+        sync: false
+      - key: BLOCKCHAIN_PRIVATE_KEY
+        sync: false

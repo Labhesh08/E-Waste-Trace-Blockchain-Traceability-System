@@ -85,11 +85,28 @@ router.post(
 
       const cleanBase64 = contentBase64.includes(',') ? contentBase64.split(',').pop() : contentBase64;
       const buffer = Buffer.from(cleanBase64, 'base64');
-      if (buffer.length === 0 || buffer.length > MAX_EVIDENCE_SIZE_BYTES) {
+      const isDemo = Boolean(req.user?.isDemo);
+      const demoMaxBytes = Number.parseInt(process.env.DEMO_MAX_EVIDENCE_SIZE_BYTES || String(2 * 1024 * 1024), 10);
+      const effectiveMaxBytes = isDemo ? Math.min(MAX_EVIDENCE_SIZE_BYTES, demoMaxBytes) : MAX_EVIDENCE_SIZE_BYTES;
+      if (buffer.length === 0 || buffer.length > effectiveMaxBytes) {
         return res.status(400).json({
           error: 'Bad Request',
-          message: `Evidence file size must be between 1 byte and ${MAX_EVIDENCE_SIZE_BYTES / (1024 * 1024)} MB.`,
+          message: `Evidence file size must be between 1 byte and ${(effectiveMaxBytes / (1024 * 1024)).toFixed(effectiveMaxBytes % (1024 * 1024) === 0 ? 0 : 1)} MB${isDemo ? ' in demo mode' : ''}.`,
         });
+      }
+
+      if (isDemo && req.user.workspaceId) {
+        const maxDemoFiles = Number.parseInt(process.env.DEMO_MAX_EVIDENCE_PER_WORKSPACE || '10', 10);
+        const countRes = await db.query(
+          'SELECT COUNT(*)::int AS count FROM evidence_attachments WHERE workspace_id = $1',
+          [req.user.workspaceId]
+        );
+        if ((countRes.rows[0]?.count || 0) >= maxDemoFiles) {
+          return res.status(429).json({
+            error: 'Demo Storage Limit Reached',
+            message: `Demo workspaces are limited to ${maxDemoFiles} evidence attachments. Reset your sandbox to upload more.`,
+          });
+        }
       }
 
       // Authorization check on linked item when provided

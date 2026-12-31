@@ -1422,8 +1422,10 @@ router.get(
            ORDER BY organization_name ASC`
         );
         return res.status(200).json({ success: true, recyclers: result.rows });
-      } else {
+      } else if (process.env.NODE_ENV === 'test') {
         return res.status(200).json({ success: true, recyclers: [mockRecyclerOrg] });
+      } else {
+        return res.status(503).json({ error: 'Service Unavailable', message: 'PostgreSQL is required.' });
       }
     } catch (err) {
       next(err);
@@ -1451,7 +1453,7 @@ router.get(
         `;
         const result = await db.query(query);
         return res.status(200).json({ success: true, pickups: result.rows });
-      } else {
+      } else if (process.env.NODE_ENV === 'test') {
         const list = mockPickups.map((p) => {
           const item = mockItems.find((i) => i.id === p.ewaste_item_id);
           return {
@@ -1471,6 +1473,8 @@ router.get(
           };
         });
         return res.status(200).json({ success: true, pickups: list });
+      } else {
+        return res.status(503).json({ error: 'Service Unavailable', message: 'PostgreSQL is required.' });
       }
     } catch (err) {
       next(err);
@@ -1501,7 +1505,7 @@ router.post(
           [scheduledDate || null, id]
         );
         return res.status(200).json({ success: true, message: 'Collection agent assigned.', pickup: updateRes.rows[0] });
-      } else {
+      } else if (process.env.NODE_ENV === 'test') {
         const pickup = mockPickups.find((p) => p.id === id);
         if (!pickup) return res.status(404).json({ error: 'Not Found', message: 'Pickup request not found.' });
 
@@ -1519,6 +1523,8 @@ router.post(
             vehicle_number: assignedVehicle,
           },
         });
+      } else {
+        return res.status(503).json({ error: 'Service Unavailable', message: 'PostgreSQL is required.' });
       }
     } catch (err) {
       next(err);
@@ -1548,7 +1554,7 @@ router.post(
           );
         }
         return res.status(200).json({ success: true, message: 'Pickup collected successfully.' });
-      } else {
+      } else if (process.env.NODE_ENV === 'test') {
         const pickup = mockPickups.find((p) => p.id === id);
         if (!pickup) return res.status(404).json({ error: 'Not Found', message: 'Pickup request not found.' });
 
@@ -1629,6 +1635,8 @@ router.post(
           message: 'Doorstep pickup collected successfully. Item has arrived at Gate Intake.',
           pickup,
         });
+      } else {
+        return res.status(503).json({ error: 'Service Unavailable', message: 'PostgreSQL is required.' });
       }
     } catch (err) {
       next(err);

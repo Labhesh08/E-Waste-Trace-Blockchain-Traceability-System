@@ -8,6 +8,10 @@ import {
   resolveStoragePath,
   getEvidenceStorageDriver,
 } from '../src/services/evidence.service.js';
+import request from 'supertest';
+import app from '../src/app.js';
+import db from '../src/db/index.js';
+import { enqueueOutboxJob } from '../src/services/outbox.service.js';
 import { issueTokenAndCookie, getCookieOptions } from '../src/middleware/auth.js';
 
 dotenv.config();
@@ -117,5 +121,94 @@ describe('JWT jti Revocation Claims & Staging Cookie Options (SEC-05)', () => {
     assert.equal(opts.sameSite, 'none');
     assert.equal(opts.secure, true);
     assert.equal(opts.httpOnly, true);
+  });
+});
+
+describe('Demo Resource Limits & Fail-Closed DB Gate (SEC-04)', () => {
+  it('skips queueing outbox jobs inside an active demo workspace RLS context', async () => {
+    const out = await db.runWithRlsContext(
+      { userId: 'u-demo', role: 'customer', workspaceId: '11111111-2222-3333-4444-555555555555', bypassRls: false },
+      () => enqueueOutboxJob({ jobType: 'register_item', ewasteItemId: 'item-demo-1' })
+    );
+    assert.equal(out.created, false);
+    assert.equal(out.skippedDemo, true);
+    assert.equal(out.job, null);
+  });
+
+  it('blocks demo admin from triggering POST /api/blockchain/events/:id/submit and /outbox/process', async () => {
+    const token = jwt.sign(
+      {
+        jti: '00000000-0000-0000-0000-000000000077',
+        sub: '00000000-0000-0000-0000-000000000078',
+        email: 'admin+ws@demo.internal',
+        role: 'admin',
+        fullName: 'Demo Admin',
+        isDemo: true,
+        workspaceId: '11111111-2222-3333-4444-555555555555',
+      },
+      process.env.JWT_SECRET.trim(),
+      { expiresIn: '30m' }
+    );
+    const r1 = await request(app)
+      .post('/api/blockchain/events/00000000-0000-0000-0000-000000000001/submit')
+      .set('Authorization', `Bearer ${token}`);
+    assert.equal(r1.status, 403);
+    assert.equal(r1.body.error, 'Demo Mode Read-Only');
+
+    const r2 = await request(app)
+      .post('/api/blockchain/outbox/process')
+      .set('Authorization', `Bearer ${token}`);
+    assert.equal(r2.status, 403);
+    assert.equal(r2.body.error, 'Demo Mode Read-Only');
+  });
+
+  it('fails closed with HTTP 503 outside NODE_ENV=test when PostgreSQL is unconfigured', async () => {
+    const prevNodeEnv = process.env.NODE_ENV;
+    const prevDbUrl = process.env.DATABASE_URL;
+    process.env.NODE_ENV = 'production';
+    delete process.env.DATABASE_URL;
+    try {
+      for (const path of ['/api/ewaste', '/api/complaints', '/api/collection/pickups', '/api/transport/shipments', '/api/recycler/items', '/api/authority/alerts', '/api/admin/users']) {
+        const res = await request(app).get(path);
+        assert.equal(res.status, 503, `Expected 503 for ${path} when DB unconfigured in production`);
+      }
+    } finally {
+      if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = prevNodeEnv;
+      if (prevDbUrl === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = prevDbUrl;
+    }
+  });
+
+  it('fails closed (503) if PostgreSQL throws AFTER the initial /api SELECT 1 health gate', async () => {
+    const prevNodeEnv = process.env.NODE_ENV;
+    const prevIsConfigured = db.isConfigured;
+    const prevQuery = db.query;
+    let callCount = 0;
+    process.env.NODE_ENV = 'production';
+    db.isConfigured = () => true;
+    db.query = async () => {
+      callCount += 1;
+      if (callCount === 1) return { rows: [{ '?column?': 1 }] }; // initial app.js health gate succeeds
+      const err = new Error('Connection terminated unexpectedly');
+      err.code = 'ECONNRESET';
+      throw err; // mid-request failure!
+    };
+    try {
+      const token = jwt.sign(
+        { jti: '00000000-0000-0000-0000-000000000091', sub: '00000000-0000-0000-0000-000000000092', email: 'u@test.local', role: 'customer', fullName: 'Test' },
+        process.env.JWT_SECRET.trim(),
+        { expiresIn: '1h' }
+      );
+      const res = await request(app)
+        .get('/api/ewaste')
+        .set('Authorization', `Bearer ${token}`);
+      assert.ok(res.status >= 500, `Expected 500/503 fail-closed status, got ${res.status}`);
+      assert.equal(JSON.stringify(res.body).includes('ThinkPad'), false, 'Must never return mock ThinkPad fixture');
+    } finally {
+      process.env.NODE_ENV = prevNodeEnv;
+      db.isConfigured = prevIsConfigured;
+      db.query = prevQuery;
+    }
   });
 });

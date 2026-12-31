@@ -5,6 +5,12 @@ import { deleteWorkspaceEvidenceFiles } from './evidence.service.js';
 
 export const DEMO_SESSION_TTL_MINUTES = 30;
 const DEFAULT_CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
+const DEFAULT_MAX_ACTIVE_WORKSPACES = 50;
+
+function getMaxActiveWorkspaces() {
+  const n = Number.parseInt(process.env.DEMO_MAX_ACTIVE_WORKSPACES || String(DEFAULT_MAX_ACTIVE_WORKSPACES), 10);
+  return Number.isFinite(n) && n > 0 ? n : DEFAULT_MAX_ACTIVE_WORKSPACES;
+}
 
 let cleanupTimer = null;
 
@@ -261,7 +267,23 @@ async function deleteWorkspaceRows(client, workspaceId) {
  */
 export async function createDemoWorkspace({ initialRole = 'customer', ttlMinutes = DEMO_SESSION_TTL_MINUTES } = {}) {
   const workspaceCode = `WS${shortCode(4)}`;
+  const maxActive = getMaxActiveWorkspaces();
   const { workspace, user } = await db.withRlsContext({ bypassRls: true }, async (client) => {
+    const countRes = await client.query(
+      `SELECT COUNT(*)::int AS active_count
+       FROM demo_workspaces
+       WHERE status = 'active' AND expires_at > CURRENT_TIMESTAMP`
+    );
+    const activeCount = countRes.rows[0]?.active_count || 0;
+    if (activeCount >= maxActive) {
+      const capErr = new Error(
+        `Demo workspace capacity reached (${maxActive} active sandboxes). Please wait a few minutes and try again.`
+      );
+      capErr.statusCode = 503;
+      capErr.code = 'DEMO_CAPACITY_REACHED';
+      throw capErr;
+    }
+
     const wsRes = await client.query(
       `INSERT INTO demo_workspaces (workspace_code, status, expires_at, metadata)
        VALUES ($1, 'active', CURRENT_TIMESTAMP + ($2::text || ' minutes')::interval, $3::jsonb)
