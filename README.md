@@ -14,8 +14,6 @@
   </p>
 </div>
 
-> **Current status:** This app runs locally right now (PostgreSQL 18.7 + local Hardhat blockchain). Cloud hosting will be added later — there is no live public link yet. Certificates created by this app are tracking records only, **not** official government, CPCB, or R2 certificates.
-
 ---
 
 ## Walkthrough
@@ -46,7 +44,7 @@ Everything E-Waste Trace does, in one place:
 - **Safe isolated demo mode (`/demo`):** Anyone can try all 6 roles with no password required. Each visitor gets their own separate 30-minute sandbox with a role switcher, `Reset Sandbox` button, and in-app **Quick Guide**. Demo sandboxes cannot see each other's data, cannot alter system users, and clean themselves up automatically when expired.
 - **Zero-PII QR device passports (`/track/:token`):** Uses a random public token so anyone can scan and check a device's journey without seeing personal names, emails, or home addresses.
 - **Print-to-PDF recycling certificates:** Built directly from saved database records with a QR code pointing back to the passport. Does **not** invent fake CO₂ savings numbers.
-- **Evidence vault with tamper detection:** Supports JPEG, PNG, WebP, and PDF uploads (checks actual file bytes, not just extensions). Stores files safely via PostgreSQL `BYTEA`, local disk, or an S3-compatible adapter with quota caps. Every download re-checks the SHA-256 hash — if even 1 byte changes, it blocks the download and returns **`HTTP 409 Conflict`**.
+- **Evidence vault with tamper detection:** Supports JPEG, PNG, WebP, and PDF uploads (checks actual file bytes, not just extensions). Stores files safely via PostgreSQL `BYTEA` or local disk with quota caps. Every download re-checks the SHA-256 hash — if even 1 byte changes, it blocks the download and returns **`HTTP 409 Conflict`**.
 - **Complaints & dispute handling:** Consumers can raise issues, authority users can request proof, recyclers can respond, and decisions are logged cleanly.
 - **Honest live blockchain verification:** Checks the active chain directly for real receipts, contract address, logs, and SHA-256 digests instead of blindly trusting a "confirmed" flag in PostgreSQL. Only random `bytes32` hashes go on-chain — never personal data.
 - **Durable blockchain job queue (outbox):** Saves anchoring jobs in PostgreSQL so HTTP requests stay fast even if the blockchain node is slow or offline. Demo sandboxes never send real blockchain transactions.
@@ -105,7 +103,7 @@ flowchart LR
   User["Browser / QR Scan"] --> UI["React 19 + Vite (Port 5188)"]
   UI -->|"/api proxy + HttpOnly cookie"| API["Express API (Port 5088)"]
   API --> PG[("PostgreSQL 18.7 (Migrations 001–015, RLS)")]
-  API --> Vault["File Storage (Local / Postgres BYTEA / S3-compatible)"]
+  API --> Vault["File Storage (Local / Postgres BYTEA)"]
   API --> Outbox["Job Queue (Outbox Worker)"]
   Outbox -->|ethers.js| Chain["EWasteTracker.sol (Hardhat 8588)"]
   API -->|Live receipt check| Chain
@@ -202,20 +200,19 @@ node scripts/acceptance-live.mjs              # End-to-end complaint & evidence 
 
 ---
 
-## Known Limitations (Plain & Honest)
+## Known Limitations
 
-1. **Runs locally only for now.** There is no live hosted website yet — I plan to deploy it later when I have time.
-2. **Local blockchain resets on restart.** Because Hardhat runs in memory on your computer, restarting it clears old transactions. The app honestly marks those older records as *"Missing on chain"* instead of faking a green checkmark.
-3. **Blockchain cannot verify physical work.** It checks that digital records weren't quietly changed after saving, not what happened inside a real warehouse.
-4. **No CO₂ saved numbers yet.** Instead of guessing fake savings numbers, the certificate simply says *"Not currently calculated."*
-5. **No email reset / email verification yet.** Logging out revokes tokens immediately, and demo sessions auto-expire after 30 minutes, but "forgot password" emails are not built yet.
-6. **Not an official government app.** Recycling certificates here are operational tracking records, not CPCB or R2 government approvals.
+1. **Local blockchain resets on restart.** Because Hardhat runs in memory on your computer, restarting it clears old transactions. The app honestly marks those older records as *"Missing on chain"* instead of faking a green checkmark.
+2. **Blockchain cannot verify physical work.** It checks that digital records weren't quietly changed after saving, not what happened inside a real warehouse.
+3. **No CO₂ saved numbers yet.** Instead of guessing fake savings numbers, the certificate simply says *"Not currently calculated."*
+4. **No email reset / email verification yet.** Logging out revokes tokens immediately, and demo sessions auto-expire after 30 minutes, but "forgot password" emails are not built yet.
+5. **Not an official government app.** Recycling certificates here are operational tracking records, not CPCB or R2 government approvals.
 
 ---
 
 ## What's Next
 
-- Deploy the app to free-tier cloud hosting (already prepared with PostgreSQL `BYTEA` storage, `FORCE RLS`, and safe demo caps).
+- Publish a live hosted version in a future update.
 - Connect a public Ethereum testnet (Sepolia) so verification links work permanently in a public block explorer.
 - Add forgot-password and email verification flows.
 - Add CO₂ estimate calculations once backed by proper documented formulas.
