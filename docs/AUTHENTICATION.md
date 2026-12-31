@@ -120,7 +120,7 @@ FRONTEND_ORIGIN=http://localhost:5188
 DATABASE_URL=postgresql://postgres:[YOUR-PASSWORD]@db.[PROJECT-REF].supabase.co:5432/postgres
 
 # JWT Secret (generate a strong 256-bit random key)
-JWT_SECRET=c8f8b0e5d12a93b4820194827dcefa490182374982734bca819238479218274a
+JWT_SECRET=<GENERATE_64_HEX_RANDOM_SECRET>
 JWT_EXPIRES_IN=7d
 ```
 
