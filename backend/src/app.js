@@ -25,6 +25,19 @@ import { ROLES } from './constants/roles.js';
 
 const app = express();
 
+// 0. Reverse Proxy Trust (essential for accurate client IP rate-limiting & secure cookies behind Render/Cloudflare)
+function parseTrustProxySetting(raw) {
+  if (raw === undefined || raw === null || raw === '') {
+    return process.env.NODE_ENV === 'production' ? 1 : false;
+  }
+  const normalized = String(raw).trim().toLowerCase();
+  if (normalized === 'false' || normalized === '0') return false;
+  if (normalized === 'true') return true;
+  const num = Number.parseInt(normalized, 10);
+  return Number.isFinite(num) && num >= 0 ? num : normalized;
+}
+app.set('trust proxy', parseTrustProxySetting(process.env.TRUST_PROXY));
+
 // 1. Security HTTP Headers
 app.use(helmet());
 

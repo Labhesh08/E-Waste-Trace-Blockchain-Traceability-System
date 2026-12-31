@@ -19,10 +19,12 @@ export function Footer() {
         <div className="space-y-2.5 text-xs">
           <p className="font-heading font-semibold text-[#164E57]">Navigation</p>
           <ul className="space-y-2">
+            <li><Link to="/demo" className="hover:text-[#087F8C] transition-colors">Explore guided demo</Link></li>
             <li><Link to="/track" className="hover:text-[#087F8C] transition-colors">Public device passport</Link></li>
             <li><Link to="/verification" className="hover:text-[#087F8C] transition-colors">Proof verification audit</Link></li>
             <li><Link to="/login" className="hover:text-[#087F8C] transition-colors">Stakeholder sign in</Link></li>
             <li><Link to="/register" className="hover:text-[#087F8C] transition-colors">Consumer registration</Link></li>
+            <li><a href="/E-Waste-Trace-Interactive-User-Guide.pdf" download className="hover:text-[#087F8C] transition-colors">User guide (PDF)</a></li>
           </ul>
         </div>
 

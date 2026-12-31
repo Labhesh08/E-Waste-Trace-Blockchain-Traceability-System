@@ -27,7 +27,8 @@ import {
   Cpu,
   RefreshCw,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  BookOpen
 } from 'lucide-react';
 import { Button } from './ui/Button';
 import { Badge } from './ui/Badge';
@@ -35,6 +36,7 @@ import { Wordmark } from './Wordmark';
 import { useAuth } from '../context/AuthContext';
 import { getRoleDashboardPath } from '../lib/routes';
 import { QrScannerModal } from './QrScannerModal';
+import { QuickGuideModal } from './QuickGuideModal';
 import { api } from '../lib/api';
 
 function getRoleNavigation(role) {
@@ -239,13 +241,14 @@ function getRoleNavigation(role) {
 export function DashboardLayout({ children, currentRole, title, subtitle, actions }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const [isGuideOpen, setIsGuideOpen] = useState(false);
   const [scannedDevice, setScannedDevice] = useState(null);
   const [isLookupLoading, setIsLookupLoading] = useState(false);
   const [lookupError, setLookupError] = useState(null);
 
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
+  const { user, logout, enterDemoRole, resetDemoWorkspace } = useAuth();
 
   const effectiveRole = user?.role || currentRole || 'customer';
   const navigationGroups = getRoleNavigation(effectiveRole);
@@ -406,8 +409,20 @@ export function DashboardLayout({ children, currentRole, title, subtitle, action
             )}
           </div>
 
-          {/* Header Right: Scan QR Tool, Notification & Authenticated User */}
-          <div className="flex items-center gap-2.5">
+          {/* Header Right: Quick Guide, Scan QR Tool, Notification & Authenticated User */}
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              onClick={() => setIsGuideOpen(true)}
+              variant="ghost"
+              size="sm"
+              className="h-8 text-xs text-[#164E57] hover:bg-[#E4F1F2] gap-1.5 font-medium"
+              title="Open Quick Guide"
+            >
+              <BookOpen className="h-3.5 w-3.5 text-[#087F8C]" />
+              <span className="hidden md:inline">Quick Guide</span>
+            </Button>
+
             <Button
               type="button"
               onClick={() => {
@@ -448,6 +463,73 @@ export function DashboardLayout({ children, currentRole, title, subtitle, action
             </div>
           </div>
         </header>
+
+        {/* Persistent DEMO MODE banner when using a short-lived demo session */}
+        {user?.isDemo && (
+          <div className="bg-[#FEF9EC] border-b border-[#D99A25]/40 px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#78540D]">
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#D99A25] text-white">
+                Demo Mode
+              </span>
+              {user?.workspaceCode && (
+                <span className="font-mono text-[10px] px-1.5 py-0.5 rounded border border-[#D99A25]/50 bg-white text-[#164E57]">
+                  {user.workspaceCode}
+                </span>
+              )}
+              <span>
+                Isolated synthetic sandbox (auto-expires after 30 min). Admin mutations are read-only.
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await resetDemoWorkspace();
+                    window.location.reload();
+                  } catch {
+                    // keep current session
+                  }
+                }}
+                className="text-[11px] font-medium px-2 h-7 rounded border border-[#D99A25]/50 bg-white hover:bg-[#FEF9EC] text-[#164E57]"
+              >
+                Reset Sandbox
+              </button>
+              <label htmlFor="demo-role-switch" className="sr-only">Switch demo role</label>
+              <select
+                id="demo-role-switch"
+                value={effectiveRole}
+                onChange={async (e) => {
+                  const nextRole = e.target.value;
+                  try {
+                    const nextUser = await enterDemoRole(nextRole);
+                    navigate(getRoleDashboardPath(nextUser.role));
+                  } catch {
+                    // keep current session
+                  }
+                }}
+                className="h-7 px-2 rounded border border-[#D99A25]/50 bg-white text-[#164E57] text-[11px] font-medium"
+              >
+                <option value="customer">Consumer</option>
+                <option value="collector">Collector</option>
+                <option value="transporter">Transporter</option>
+                <option value="recycler">Recycler</option>
+                <option value="authority">Authority</option>
+                <option value="admin">Admin (Read-only)</option>
+              </select>
+              <button
+                type="button"
+                onClick={async () => {
+                  await logout();
+                  navigate('/demo');
+                }}
+                className="text-[11px] font-semibold underline hover:text-[#164E57]"
+              >
+                Exit Demo
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Page Content Header */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl w-full mx-auto">
@@ -648,6 +730,12 @@ export function DashboardLayout({ children, currentRole, title, subtitle, action
           </div>
         </div>
       )}
+
+      <QuickGuideModal
+        isOpen={isGuideOpen}
+        onClose={() => setIsGuideOpen(false)}
+        role={effectiveRole}
+      />
 
     </div>
   );

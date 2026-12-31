@@ -62,9 +62,9 @@ export function LandingPage() {
 
             {/* Primary CTAs */}
             <div className="mt-7 flex flex-wrap items-center gap-3">
-              <Link to={user ? getRoleDashboardPath(user.role) : '/register'}>
+              <Link to={user ? getRoleDashboardPath(user.role) : '/demo'}>
                 <Button size="lg" className="rounded-sm bg-[#087F8C] hover:bg-[#0A93A2] text-white text-sm font-semibold gap-2 px-5 h-11">
-                  {user ? 'Open workspace' : 'Register a device'} <ArrowRight aria-hidden="true" className="h-4 w-4" />
+                  {user ? 'Open workspace' : 'Explore demo'} <ArrowRight aria-hidden="true" className="h-4 w-4" />
                 </Button>
               </Link>
               <Link to="/track">
@@ -237,9 +237,14 @@ export function LandingPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <Link to="/track">
+            <a href="/E-Waste-Trace-Interactive-User-Guide.pdf" download>
               <Button variant="outline" className="rounded-sm border-[#CBD5E1] bg-white hover:bg-[#E4F1F2]/60">
-                Open public tracker
+                User Guide (PDF)
+              </Button>
+            </a>
+            <Link to="/demo">
+              <Button variant="outline" className="rounded-sm border-[#CBD5E1] bg-white hover:bg-[#E4F1F2]/60">
+                Explore demo
               </Button>
             </Link>
             <Link to="/register">

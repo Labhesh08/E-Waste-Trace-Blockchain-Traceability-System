@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import db from '../db/index.js';
 import { ROLES } from '../constants/roles.js';
-import { authenticateToken, requireRole } from '../middleware/auth.js';
+import { authenticateToken, requireRole, blockDemoAdminMutation } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -60,7 +60,7 @@ router.get('/users', async (req, res, next) => {
 // ============================================================================
 // POST /api/admin/users — Provision an operational or staff account securely
 // ============================================================================
-router.post('/users', async (req, res, next) => {
+router.post('/users', blockDemoAdminMutation, async (req, res, next) => {
   try {
     if (!db.isConfigured()) {
       return res.status(503).json({ error: 'Service Unavailable', message: 'PostgreSQL is required.' });
@@ -122,7 +122,7 @@ router.post('/users', async (req, res, next) => {
 // PATCH /api/admin/users/:id/status — Activate/deactivate account
 // Protects against deactivating the last active administrator.
 // ============================================================================
-router.patch('/users/:id/status', async (req, res, next) => {
+router.patch('/users/:id/status', blockDemoAdminMutation, async (req, res, next) => {
   try {
     if (!db.isConfigured()) {
       return res.status(503).json({ error: 'Service Unavailable', message: 'PostgreSQL is required.' });
@@ -196,7 +196,7 @@ router.get('/organizations', async (req, res, next) => {
 // ============================================================================
 // POST /api/admin/organizations — Create a collection center or recycling facility
 // ============================================================================
-router.post('/organizations', async (req, res, next) => {
+router.post('/organizations', blockDemoAdminMutation, async (req, res, next) => {
   try {
     if (!db.isConfigured()) {
       return res.status(503).json({ error: 'Service Unavailable', message: 'PostgreSQL is required.' });

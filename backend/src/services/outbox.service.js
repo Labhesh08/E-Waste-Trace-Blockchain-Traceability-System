@@ -3,7 +3,8 @@ import db from '../db/index.js';
 import { blockchainService } from './blockchain.service.js';
 import { anchorItemRegistration, anchorJourneyEvent } from './anchoring.service.js';
 
-const DEFAULT_POLL_INTERVAL_MS = 3000;
+const DEFAULT_POLL_INTERVAL_MS = Number(process.env.OUTBOX_POLL_INTERVAL_MS || 3000);
+const DEFAULT_IDLE_INTERVAL_MS = Number(process.env.OUTBOX_IDLE_INTERVAL_MS || 60000);
 const DEFAULT_LOCK_TIMEOUT_SECONDS = 60;
 const DEFAULT_BASE_BACKOFF_SECONDS = 5;
 const DEFAULT_MAX_BACKOFF_SECONDS = 300;
@@ -11,6 +12,7 @@ const DEFAULT_BATCH_SIZE = 5;
 
 let workerTimer = null;
 let workerRunning = false;
+let workerStopped = true;
 const workerId = `worker-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
 
 /**
@@ -240,22 +242,36 @@ export async function processOutboxTick({ batchSize = DEFAULT_BATCH_SIZE } = {})
 }
 
 /**
- * Starts the background outbox worker loop if enabled and PostgreSQL is configured.
+ * Starts the adaptive outbox worker loop (backs off to `idleIntervalMs` when queue is empty
+ * so serverless PostgreSQL tiers such as Neon can scale to zero cleanly).
  */
-export function startOutboxWorker(intervalMs = DEFAULT_POLL_INTERVAL_MS) {
-  if (workerTimer || process.env.NODE_ENV === 'test' || process.env.DISABLE_OUTBOX_WORKER === 'true') {
+export function startOutboxWorker(
+  intervalMs = DEFAULT_POLL_INTERVAL_MS,
+  idleIntervalMs = Math.max(intervalMs, DEFAULT_IDLE_INTERVAL_MS)
+) {
+  if (workerTimer || !workerStopped || process.env.NODE_ENV === 'test' || process.env.DISABLE_OUTBOX_WORKER === 'true') {
     return false;
   }
   if (!db.isConfigured()) {
     return false;
   }
-  workerTimer = setInterval(() => {
-    processOutboxTick().catch(() => {});
-  }, intervalMs);
-  if (typeof workerTimer.unref === 'function') {
-    workerTimer.unref();
-  }
-  console.log(`⛓️  Blockchain outbox worker started (interval=${intervalMs}ms, worker=${workerId})`);
+  workerStopped = false;
+
+  const scheduleNext = (delayMs) => {
+    if (workerStopped) return;
+    workerTimer = setTimeout(async () => {
+      workerTimer = null;
+      const result = await processOutboxTick().catch(() => ({ processed: [] }));
+      const hadWork = Boolean(result && (result.recovered > 0 || (result.processed && result.processed.length > 0)));
+      scheduleNext(hadWork ? intervalMs : idleIntervalMs);
+    }, delayMs);
+    if (typeof workerTimer.unref === 'function') {
+      workerTimer.unref();
+    }
+  };
+
+  scheduleNext(intervalMs);
+  console.log(`Blockchain outbox worker started (active=${intervalMs}ms, idle=${idleIntervalMs}ms, worker=${workerId})`);
   return true;
 }
 
@@ -263,8 +279,9 @@ export function startOutboxWorker(intervalMs = DEFAULT_POLL_INTERVAL_MS) {
  * Stops the background outbox worker loop gracefully.
  */
 export function stopOutboxWorker() {
+  workerStopped = true;
   if (workerTimer) {
-    clearInterval(workerTimer);
+    clearTimeout(workerTimer);
     workerTimer = null;
   }
 }

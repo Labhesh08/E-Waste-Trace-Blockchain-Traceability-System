@@ -9,7 +9,7 @@ import {
   MAX_EVIDENCE_SIZE_BYTES,
   saveEvidenceFile,
   readAndVerifyEvidenceFile,
-  resolveStoragePath,
+  deleteEvidenceFile,
 } from '../services/evidence.service.js';
 
 const router = express.Router();
@@ -110,6 +110,7 @@ router.post(
         scope: normalizedScope,
         originalName: safeDisplayName,
         mimeType: normalizedMime,
+        workspaceId: req.user.workspaceId || null,
       });
 
       let insertRes;
@@ -139,8 +140,8 @@ router.post(
           ]
         );
       } catch (dbErr) {
-        // Prevent orphaned evidence files when the database write fails
-        await fs.unlink(resolveStoragePath(saved.storageKey)).catch(() => {});
+        // Prevent orphaned evidence files when the database write fails (local or S3/R2)
+        await deleteEvidenceFile(saved.storageKey).catch(() => {});
         throw dbErr;
       }
 

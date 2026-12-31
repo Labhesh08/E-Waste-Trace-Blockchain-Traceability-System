@@ -8,7 +8,7 @@ const SESSION_HINT_KEY = 'ewaste_has_session';
 function isPublicPath() {
   if (typeof window === 'undefined') return false;
   const p = window.location.pathname || '/';
-  return p === '/' || p.startsWith('/track') || p === '/login' || p === '/register';
+  return p === '/' || p.startsWith('/track') || p === '/login' || p === '/register' || p === '/demo';
 }
 
 function setSessionHint(active) {
@@ -111,6 +111,38 @@ export function AuthProvider({ children }) {
   };
 
   /**
+   * Enter a short-lived server-issued isolated demo workspace (requires ENABLE_DEMO_MODE=true)
+   */
+  const enterDemoRole = async (role, { newWorkspace = false } = {}) => {
+    setAuthError(null);
+    try {
+      const res = await api.post('/auth/demo-session', { role, newWorkspace });
+      if (res.data && res.data.user) {
+        setUser(res.data.user);
+        setSessionHint(true);
+        return res.data.user;
+      }
+      throw new Error('Could not start demo session.');
+    } catch (err) {
+      setAuthError(err.response?.data?.message || err.message);
+      throw err;
+    }
+  };
+
+  /**
+   * Resets ONLY the visitor's own isolated demo workspace
+   */
+  const resetDemoWorkspace = async () => {
+    const res = await api.post('/auth/demo-reset');
+    if (res.data && res.data.user) {
+      setUser(res.data.user);
+      setSessionHint(true);
+      return res.data.user;
+    }
+    throw new Error('Could not reset demo workspace.');
+  };
+
+  /**
    * Log out user and clear cookie
    */
   const logout = async () => {
@@ -131,6 +163,8 @@ export function AuthProvider({ children }) {
     authError,
     login,
     register,
+    enterDemoRole,
+    resetDemoWorkspace,
     logout,
     refreshUser: verifySession,
   };

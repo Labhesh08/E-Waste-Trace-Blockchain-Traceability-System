@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import pg from 'pg';
 import dotenv from 'dotenv';
 
@@ -6,6 +7,56 @@ dotenv.config();
 const { Pool } = pg;
 
 let pool = null;
+
+// Per-request PostgreSQL RLS context stored safely across async boundaries.
+const rlsStorage = new AsyncLocalStorage();
+
+const EMPTY_RLS_CONTEXT = Object.freeze({
+  userId: '',
+  role: '',
+  workspaceId: '',
+  bypassRls: false,
+});
+
+function normalizeRlsContext(ctx) {
+  if (!ctx) return EMPTY_RLS_CONTEXT;
+  return {
+    userId: ctx.userId ? String(ctx.userId) : '',
+    role: ctx.role ? String(ctx.role) : '',
+    workspaceId: ctx.workspaceId ? String(ctx.workspaceId) : '',
+    bypassRls: ctx.bypassRls === true,
+  };
+}
+
+/**
+ * Returns the active RLS context for the current async execution chain (or null).
+ */
+export function getRlsContext() {
+  return rlsStorage.getStore() || null;
+}
+
+/**
+ * Runs a callback with a scoped RLS context propagated via AsyncLocalStorage.
+ */
+export function runWithRlsContext(context, callback) {
+  return rlsStorage.run(normalizeRlsContext(context), callback);
+}
+
+/**
+ * Applies transaction-local PostgreSQL session settings using set_config(..., true)
+ * so pooled connections never leak tenant state across requests.
+ */
+async function applyTxRlsSettings(client, context) {
+  const ctx = normalizeRlsContext(context);
+  await client.query(
+    `SELECT
+       set_config('app.current_user_id', $1, true),
+       set_config('app.current_user_role', $2, true),
+       set_config('app.current_workspace_id', $3, true),
+       set_config('app.bypass_rls', $4, true)`,
+    [ctx.userId, ctx.role, ctx.workspaceId, ctx.bypassRls ? 'true' : 'false']
+  );
+}
 
 /**
  * Validates whether the database configuration is present.
@@ -18,7 +69,7 @@ export function isConfigured() {
 
 /**
  * Initializes and returns the PostgreSQL connection pool singleton.
- * Configures sensible timeouts and SSL when connecting to hosted providers like Supabase.
+ * Configures sensible timeouts and SSL when connecting to hosted providers like Neon/Supabase.
  * @returns {pg.Pool|null}
  */
 export function getPool() {
@@ -42,7 +93,7 @@ export function getPool() {
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 5000,
       // Hosted PostgreSQL connections must validate the server certificate.
-      ssl: isLocalhost ? false : { rejectUnauthorized: true }
+      ssl: isLocalhost ? false : { rejectUnauthorized: true },
     });
 
     pool.on('error', (err) => {
@@ -55,6 +106,8 @@ export function getPool() {
 
 /**
  * Executes a parameterized SQL query safely against the pool.
+ * When an RLS context is active (via AsyncLocalStorage), wraps execution in a
+ * short transaction with transaction-local set_config(..., true).
  * @param {string} text - SQL query string
  * @param {Array} [params] - Query parameter values
  * @returns {Promise<pg.QueryResult>}
@@ -64,12 +117,30 @@ export async function query(text, params = []) {
   if (!activePool) {
     throw new Error('Database is not configured. Set DATABASE_URL in environment.');
   }
-  return activePool.query(text, params);
+
+  const ctx = getRlsContext();
+  if (!ctx) {
+    return activePool.query(text, params);
+  }
+
+  const client = await activePool.connect();
+  try {
+    await client.query('BEGIN');
+    await applyTxRlsSettings(client, ctx);
+    const result = await client.query(text, params);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 /**
- * Executes a callback within a managed database transaction.
- * Automatically handles BEGIN, COMMIT, and ROLLBACK, and releases the client.
+ * Executes a callback within a managed database transaction, applying the active
+ * RLS context (if any) transaction-locally before invoking the callback.
  * @param {Function} callback - Async function receiving (client)
  * @returns {Promise<any>}
  */
@@ -79,13 +150,42 @@ export async function withTransaction(callback) {
     throw new Error('Database is not configured. Set DATABASE_URL in environment.');
   }
   const client = await activePool.connect();
+  const ctx = getRlsContext();
   try {
     await client.query('BEGIN');
+    if (ctx) {
+      await applyTxRlsSettings(client, ctx);
+    }
     const result = await callback(client);
     await client.query('COMMIT');
     return result;
   } catch (err) {
-    await client.query('ROLLBACK');
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Executes a callback inside an explicit transaction with the given RLS context.
+ * Used tightly for server-side login lookups, demo workspace seeding/cleanup,
+ * public tracking token lookups, and RLS negative tests.
+ */
+export async function withRlsContext(context, callback) {
+  const activePool = getPool();
+  if (!activePool) {
+    throw new Error('Database is not configured. Set DATABASE_URL in environment.');
+  }
+  const client = await activePool.connect();
+  try {
+    await client.query('BEGIN');
+    await applyTxRlsSettings(client, context);
+    const result = await runWithRlsContext(context, () => callback(client));
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
     throw err;
   } finally {
     client.release();
@@ -95,14 +195,13 @@ export async function withTransaction(callback) {
 /**
  * Checks database connectivity with a lightweight probe query.
  * Sanitizes errors to ensure no connection strings or credentials are leaked.
- * @returns {Promise<{configured: boolean, connected: boolean, latency_ms?: number, server_time?: string, message?: string}>}
  */
 export async function checkHealth() {
   if (!isConfigured()) {
     return {
       configured: false,
       connected: false,
-      message: 'DATABASE_URL environment variable is not configured'
+      message: 'DATABASE_URL environment variable is not configured',
     };
   }
 
@@ -116,13 +215,13 @@ export async function checkHealth() {
       configured: true,
       connected: true,
       latency_ms,
-      server_time: result.rows[0]?.server_time
+      server_time: result.rows[0]?.server_time,
     };
-  } catch (err) {
+  } catch {
     return {
       configured: true,
       connected: false,
-      message: 'Unable to connect to PostgreSQL database'
+      message: 'Unable to connect to PostgreSQL database',
     };
   }
 }
@@ -140,8 +239,11 @@ export async function closePool() {
 export default {
   query,
   withTransaction,
+  withRlsContext,
+  runWithRlsContext,
+  getRlsContext,
   checkHealth,
   isConfigured,
   getPool,
-  closePool
+  closePool,
 };

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
 import { ALL_ROLES } from '../constants/roles.js';
@@ -14,45 +15,63 @@ if (!JWT_SECRET || JWT_SECRET.length < 32 || /insecure|change_in_production|^you
 
 /**
  * Returns conservative cookie options for JWT session management.
+ * Supports optional cross-site staging override only when explicitly configured over HTTPS.
  * @returns {import('express').CookieOptions}
  */
 export function getCookieOptions() {
   const isProduction = process.env.NODE_ENV === 'production';
+  const sameSiteOverride = process.env.COOKIE_SAMESITE?.trim().toLowerCase();
+  const sameSite = ['strict', 'lax', 'none'].includes(sameSiteOverride)
+    ? sameSiteOverride
+    : (isProduction ? 'strict' : 'lax');
+
   return {
     httpOnly: true,
-    secure: isProduction,
-    sameSite: isProduction ? 'strict' : 'lax',
-    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days in ms
+    secure: isProduction || sameSite === 'none',
+    sameSite,
+    maxAge: 7 * 24 * 60 * 60 * 1000,
     path: '/',
   };
 }
 
 /**
- * Issues a signed JWT and sets the HttpOnly authentication cookie on the response.
- * @param {import('express').Response} res
- * @param {object} user - User record with id, email, role, full_name
- * @returns {string} - Generated JWT string
+ * Issues a signed JWT with a unique `jti` (supports instant revocation) and sets the HttpOnly cookie.
  */
-export function issueTokenAndCookie(res, user) {
+export function issueTokenAndCookie(
+  res,
+  user,
+  { isDemo = false, workspaceId = null, workspaceCode = null, expiresIn = null, maxAgeMs = null } = {}
+) {
+  const jti = crypto.randomUUID();
+  const effectiveWorkspaceId = workspaceId || user.workspace_id || user.workspaceId || null;
   const payload = {
+    jti,
     sub: user.id,
     email: user.email,
     role: user.role,
     fullName: user.full_name || user.fullName,
     recyclerId: user.recycler_id || user.recyclerId || null,
+    ...(isDemo ? { isDemo: true } : {}),
+    ...(effectiveWorkspaceId ? { workspaceId: effectiveWorkspaceId } : {}),
+    ...(workspaceCode ? { workspaceCode } : {}),
   };
 
-  const token = jwt.sign(payload, JWT_SECRET, {
-    expiresIn: process.env.JWT_EXPIRES_IN || '7d',
-  });
+  const resolvedExpiresIn = expiresIn || (isDemo ? '30m' : process.env.JWT_EXPIRES_IN || '7d');
+  const token = jwt.sign(payload, JWT_SECRET, { expiresIn: resolvedExpiresIn });
 
-  res.cookie(COOKIE_NAME, token, getCookieOptions());
+  const cookieOpts = getCookieOptions();
+  if (typeof maxAgeMs === 'number' && maxAgeMs > 0) {
+    cookieOpts.maxAge = maxAgeMs;
+  } else if (isDemo) {
+    cookieOpts.maxAge = 30 * 60 * 1000;
+  }
+
+  res.cookie(COOKIE_NAME, token, cookieOpts);
   return token;
 }
 
 /**
  * Clears the authentication cookie on logout.
- * @param {import('express').Response} res
  */
 export function clearAuthCookie(res) {
   const options = { ...getCookieOptions() };
@@ -61,17 +80,49 @@ export function clearAuthCookie(res) {
 }
 
 /**
- * Authentication middleware: verifies JWT from HttpOnly cookie or Bearer Authorization header.
- * Attaches verified claims to req.user.
+ * Extracts raw JWT string from HttpOnly cookie or Bearer Authorization header.
+ */
+export function extractTokenFromRequest(req) {
+  if (req.cookies && req.cookies[COOKIE_NAME]) {
+    return req.cookies[COOKIE_NAME];
+  }
+  if (req.headers.authorization && req.headers.authorization.startsWith('Bearer ')) {
+    return req.headers.authorization.slice(7).trim();
+  }
+  return null;
+}
+
+/**
+ * Persists a revoked JWT `jti` into PostgreSQL so logout / role-switch immediately
+ * invalidates even copied Bearer tokens.
+ */
+export async function revokeTokenRecord({ jti, userId = null, workspaceId = null, reason = 'logout', exp = null }) {
+  if (!jti || !db.isConfigured() || process.env.NODE_ENV === 'test') {
+    return false;
+  }
+  const expiresAt = exp
+    ? new Date(exp * 1000)
+    : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+  await db.withRlsContext({ bypassRls: true }, async (client) => {
+    await client.query(
+      `INSERT INTO revoked_tokens (jti, user_id, workspace_id, reason, expires_at)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (jti) DO NOTHING`,
+      [jti, userId || null, workspaceId || null, reason, expiresAt]
+    );
+  });
+  return true;
+}
+
+/**
+ * Authentication middleware: verifies JWT signature, expiry, revocation status,
+ * active demo workspace expiry, and active user record — then binds the request
+ * inside an AsyncLocalStorage PostgreSQL RLS context so every downstream DB query
+ * is strictly tenant-isolated at the database layer.
  */
 export function authenticateToken(req, res, next) {
-  let token = null;
-
-  if (req.cookies && req.cookies[COOKIE_NAME]) {
-    token = req.cookies[COOKIE_NAME];
-  } else if (req.headers.authorization && req.headers.authorization.startsWith('Bearer ')) {
-    token = req.headers.authorization.slice(7).trim();
-  }
+  const token = extractTokenFromRequest(req);
 
   if (!token) {
     return res.status(401).json({
@@ -108,6 +159,11 @@ export function authenticateToken(req, res, next) {
         role: decoded.role,
         fullName: decoded.fullName,
         recyclerId: decoded.recyclerId || null,
+        isDemo: Boolean(decoded.isDemo),
+        workspaceId: decoded.workspaceId || null,
+        workspaceCode: decoded.workspaceCode || null,
+        jti: decoded.jti || null,
+        exp: decoded.exp || null,
       };
       return next();
     }
@@ -120,31 +176,89 @@ export function authenticateToken(req, res, next) {
     }
 
     try {
-      const result = await db.query(
-        `SELECT u.id, u.email, u.full_name, u.role, u.recycler_id, u.is_active,
-                r.organization_name AS recycler_name
-         FROM users u
-         LEFT JOIN recyclers r ON r.id = u.recycler_id
-         WHERE u.id = $1`,
-        [decoded.sub]
-      );
-      const user = result.rows[0];
-      if (!user || !user.is_active || !ALL_ROLES.includes(user.role)) {
-        return res.status(401).json({
-          error: 'Unauthorized',
-          message: 'User session is no longer active.',
+      const checkResult = await db.withRlsContext({ bypassRls: true }, async (client) => {
+        // 1. Reject revoked JWTs immediately
+        if (decoded.jti) {
+          const revRes = await client.query(
+            `SELECT 1 FROM revoked_tokens WHERE jti = $1 LIMIT 1`,
+            [decoded.jti]
+          );
+          if (revRes.rows.length > 0) {
+            return { errorStatus: 401, error: 'Token Revoked', message: 'This session has been revoked. Please sign in again.' };
+          }
+        }
+
+        // 2. Reject expired / purged demo workspaces
+        let demoWorkspace = null;
+        if (decoded.isDemo) {
+          if (!decoded.workspaceId) {
+            return { errorStatus: 401, error: 'Invalid Demo Session', message: 'Demo workspace identity missing. Start a fresh demo session.' };
+          }
+          const wsRes = await client.query(
+            `SELECT id, workspace_code, status, expires_at
+             FROM demo_workspaces
+             WHERE id = $1
+             LIMIT 1`,
+            [decoded.workspaceId]
+          );
+          if (wsRes.rows.length === 0 || wsRes.rows[0].status !== 'active' || new Date(wsRes.rows[0].expires_at) <= new Date()) {
+            return { errorStatus: 401, error: 'Demo Workspace Expired', message: 'Your 30-minute isolated demo workspace has expired. Launch a new demo session to continue.' };
+          }
+          demoWorkspace = wsRes.rows[0];
+        }
+
+        // 3. Verify active user matches both id and workspace isolation claim
+        const userRes = await client.query(
+          `SELECT u.id, u.email, u.full_name, u.role, u.recycler_id, u.collection_center_id,
+                  u.is_active, u.workspace_id, r.organization_name AS recycler_name
+           FROM users u
+           LEFT JOIN recyclers r ON r.id = u.recycler_id
+           WHERE u.id = $1`,
+          [decoded.sub]
+        );
+        const user = userRes.rows[0];
+        const expectedWs = decoded.workspaceId || null;
+        if (!user || !user.is_active || !ALL_ROLES.includes(user.role) || (user.workspace_id || null) !== expectedWs) {
+          return { errorStatus: 401, error: 'Unauthorized', message: 'User session is no longer active.' };
+        }
+
+        return { user, demoWorkspace };
+      });
+
+      if (checkResult.errorStatus) {
+        return res.status(checkResult.errorStatus).json({
+          error: checkResult.error,
+          message: checkResult.message,
         });
       }
 
+      const { user, demoWorkspace } = checkResult;
       req.user = {
         id: user.id,
         email: user.email,
         role: user.role,
         fullName: user.full_name,
         recyclerId: user.recycler_id || null,
+        collectionCenterId: user.collection_center_id || null,
         recyclerName: user.recycler_name || null,
+        isDemo: Boolean(decoded.isDemo),
+        workspaceId: user.workspace_id || null,
+        workspaceCode: demoWorkspace?.workspace_code || decoded.workspaceCode || null,
+        workspaceExpiresAt: demoWorkspace?.expires_at || null,
+        jti: decoded.jti || null,
+        exp: decoded.exp || null,
       };
-      return next();
+
+      // Bind every downstream query in this HTTP request to PostgreSQL FORCE RLS!
+      return db.runWithRlsContext(
+        {
+          userId: req.user.id,
+          role: req.user.role,
+          workspaceId: req.user.workspaceId,
+          bypassRls: false,
+        },
+        () => next()
+      );
     } catch {
       return res.status(503).json({
         error: 'Service Unavailable',
@@ -155,10 +269,20 @@ export function authenticateToken(req, res, next) {
 }
 
 /**
+ * Blocks administrative and destructive system-wide mutations inside demo sessions.
+ */
+export function blockDemoAdminMutation(req, res, next) {
+  if (req.user?.isDemo) {
+    return res.status(403).json({
+      error: 'Demo Mode Read-Only',
+      message: 'This administrative mutation is disabled in demo mode to protect system-wide records.',
+    });
+  }
+  return next();
+}
+
+/**
  * Role-Based Access Control (RBAC) middleware factory.
- * Enforces that req.user has one of the allowed roles.
- * Must be mounted AFTER authenticateToken.
- * @param  {...string} allowedRoles
  */
 export function requireRole(...allowedRoles) {
   return (req, res, next) => {
@@ -182,8 +306,6 @@ export function requireRole(...allowedRoles) {
 
 /**
  * Returns a Set of allowed frontend origin URLs for CORS and CSRF defense.
- * Parses comma-separated entries from FRONTEND_URL, FRONTEND_ORIGIN, or CORS_ORIGIN.
- * @returns {Set<string>}
  */
 export function getAllowedOrigins() {
   const rawOrigins = [
@@ -208,7 +330,6 @@ export function validateOrigin(req, res, next) {
     return next();
   }
 
-  // If no cookie is present, standard bearer token auth is being used (inherently CSRF-safe)
   const hasCookie = Boolean(req.cookies && req.cookies[COOKIE_NAME]);
   if (!hasCookie) {
     return next();

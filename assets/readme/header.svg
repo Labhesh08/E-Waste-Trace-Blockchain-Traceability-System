@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 260" width="1200" height="260" role="img" aria-label="E-Waste Trace — Verifiable electronic waste lifecycle tracking">
+  <defs>
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#E4F1F2" stroke-opacity="0.08" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#164E57"/>
+      <stop offset="65%" stop-color="#123F47"/>
+      <stop offset="100%" stop-color="#0E343B"/>
+    </linearGradient>
+    <clipPath id="typeClip">
+      <rect x="76" y="152" width="0" height="36">
+        <animate attributeName="width" values="0;680;680" keyTimes="0;0.38;1" dur="5s" repeatCount="indefinite"/>
+      </rect>
+    </clipPath>
+  </defs>
+
+  <rect width="1200" height="260" rx="10" fill="url(#bg)"/>
+  <rect width="1200" height="260" rx="10" fill="url(#grid)"/>
+
+  <!-- Top eyebrow -->
+  <text x="76" y="64" fill="#89D0D7" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="13" letter-spacing="2.4">
+    ELECTRONIC WASTE TRACEABILITY &amp; VERIFICATION
+  </text>
+
+  <!-- Main wordmark -->
+  <text x="76" y="130" fill="#F1F0EB" font-family="Manrope, Inter, system-ui, sans-serif" font-size="62" font-weight="800" letter-spacing="-1.6">
+    E-Waste <tspan fill="#5CC0CA">Trace</tspan>
+  </text>
+
+  <!-- Animated typing-style tagline -->
+  <g clip-path="url(#typeClip)">
+    <text x="76" y="176" fill="#CDE2E5" font-family="IBM Plex Sans, system-ui, sans-serif" font-size="21" font-weight="400">
+      Every handoff recorded. Every proof independently auditable.
+    </text>
+  </g>
+  <rect x="76" y="210" width="520" height="1" fill="#89D0D7" fill-opacity="0.28"/>
+
+  <!-- Subtle bottom metadata line -->
+  <text x="76" y="232" fill="#9BC4C9" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="12">
+    6 Roles  •  9 Lifecycle Stages  •  PostgreSQL 18.7  •  SHA-256 Evidence  •  Zero-PII QR Passport
+  </text>
+
+  <!-- Right-side animated trace loop -->
+  <g transform="translate(820, 56)">
+    <rect width="318" height="148" rx="6" fill="#0F3940" stroke="#89D0D7" stroke-opacity="0.25"/>
+    <text x="18" y="26" fill="#89D0D7" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="10" letter-spacing="1.8">
+      CUSTODY TRACE LOOP
+    </text>
+    <path d="M 46 66 L 272 66 L 272 114 L 46 114" fill="none" stroke="#2F6670" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 46 66 L 272 66 L 272 114 L 46 114" fill="none" stroke="#89D0D7" stroke-width="2" stroke-dasharray="6 7">
+      <animate attributeName="stroke-dashoffset" from="0" to="-52" dur="2.4s" repeatCount="indefinite"/>
+    </path>
+
+    <circle cx="46" cy="66" r="8" fill="#087F8C" stroke="#E4F1F2" stroke-width="1.5"/>
+    <circle cx="159" cy="66" r="8" fill="#1E636E" stroke="#89D0D7" stroke-width="1.5"/>
+    <circle cx="272" cy="66" r="8" fill="#1E636E" stroke="#89D0D7" stroke-width="1.5"/>
+    <circle cx="272" cy="114" r="8" fill="#1E636E" stroke="#89D0D7" stroke-width="1.5"/>
+    <circle cx="159" cy="114" r="8" fill="#1E636E" stroke="#89D0D7" stroke-width="1.5"/>
+    <circle cx="46" cy="114" r="8" fill="#087F8C" stroke="#E4F1F2" stroke-width="1.5"/>
+
+    <!-- Traveling pulse dot -->
+    <circle r="4" fill="#F1F0EB">
+      <animateMotion dur="5.5s" repeatCount="indefinite" path="M 46 66 L 272 66 L 272 114 L 46 114"/>
+    </circle>
+
+    <text x="46" y="50" text-anchor="middle" fill="#CBE4E7" font-family="IBM Plex Sans, sans-serif" font-size="9">Register</text>
+    <text x="159" y="50" text-anchor="middle" fill="#CBE4E7" font-family="IBM Plex Sans, sans-serif" font-size="9">Collect</text>
+    <text x="272" y="50" text-anchor="middle" fill="#CBE4E7" font-family="IBM Plex Sans, sans-serif" font-size="9">Transit</text>
+    <text x="272" y="135" text-anchor="middle" fill="#CBE4E7" font-family="IBM Plex Sans, sans-serif" font-size="9">Inspect</text>
+    <text x="159" y="135" text-anchor="middle" fill="#CBE4E7" font-family="IBM Plex Sans, sans-serif" font-size="9">Recover</text>
+    <text x="46" y="135" text-anchor="middle" fill="#89D0D7" font-family="IBM Plex Sans, sans-serif" font-size="9" font-weight="600">Proof</text>
+  </g>
+</svg>

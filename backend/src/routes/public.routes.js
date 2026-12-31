@@ -99,83 +99,80 @@ router.get('/tracking/:publicToken', publicTrackingLimiter, async (req, res, nex
     const normalizedToken = publicToken.trim();
 
     if (db.isConfigured()) {
-      // 1. Query e-waste item by public_tracking_token OR fallback to waste_code
-      const itemRes = await db.query(
-        `SELECT id, waste_code, public_tracking_token, tracking_token_revoked,
-                device_type, brand, model, condition, approximate_weight_grams,
-                current_status, created_at
-         FROM ewaste_items
-         WHERE (public_tracking_token = $1 OR UPPER(waste_code) = UPPER($1))
-         LIMIT 1`,
-        [normalizedToken]
-      );
-
-      if (itemRes.rows.length === 0) {
-        return sendNotFound(res);
-      }
-
-      const item = itemRes.rows[0];
-
-      // If token is explicitly revoked, return 404 to protect compromised items
-      if (item.tracking_token_revoked) {
-        return sendNotFound(res);
-      }
-
-      // 2. Fetch public journey events (sanitized query, no actor PII or internal evidence)
-      const eventsRes = await db.query(
-        `SELECT id, event_type, previous_status, new_status, location_description,
-                event_description, occurred_at, data_hash,
-                blockchain_status, blockchain_network, blockchain_transaction_hash
-         FROM journey_events
-         WHERE ewaste_item_id = $1
-         ORDER BY occurred_at ASC`,
-        [item.id]
-      );
-
-      // 3. Fetch material recovery yields if item has reached recovery or completion stage
-      let materialYields = [];
-      if (['materials_recovered', 'recycled'].includes(item.current_status)) {
-        const yieldsRes = await db.query(
-          `SELECT material_type, quantity_grams
-           FROM material_recoveries
-           WHERE ewaste_item_id = $1
-           ORDER BY quantity_grams DESC`,
-          [item.id]
-        );
-        materialYields = yieldsRes.rows.map((row) => ({
-          materialType: row.material_type,
-          quantityGrams: row.quantity_grams,
-          purityPercentage: null,
-        }));
-      }
-
-      // 4. Fetch recycling certificate if issued
-      let certificate = null;
-      if (item.current_status === 'recycled') {
-        const certRes = await db.query(
-          `SELECT rc.certificate_number, rc.completion_date, rc.total_processed_weight_grams,
-                  rc.created_at AS issued_at, rc.verification_hash,
-                  r.organization_name AS recycler_facility,
-                  r.registration_or_license_reference AS license_reference
-           FROM recycling_certificates rc
-           LEFT JOIN recyclers r ON rc.recycler_id = r.id
-           WHERE rc.ewaste_item_id = $1
+      // Exact-token read inside explicit RLS bypass scope (never enumerates demo items; strips all PII)
+      const publicData = await db.withRlsContext({ bypassRls: true }, async (client) => {
+        const itemRes = await client.query(
+          `SELECT id, waste_code, public_tracking_token, tracking_token_revoked,
+                  device_type, brand, model, condition, approximate_weight_grams,
+                  current_status, created_at
+           FROM ewaste_items
+           WHERE (public_tracking_token = $1 OR UPPER(waste_code) = UPPER($1))
            LIMIT 1`,
+          [normalizedToken]
+        );
+        if (itemRes.rows.length === 0) return null;
+        const item = itemRes.rows[0];
+        if (item.tracking_token_revoked) return null;
+
+        const eventsRes = await client.query(
+          `SELECT id, event_type, previous_status, new_status, location_description,
+                  event_description, occurred_at, data_hash,
+                  blockchain_status, blockchain_network, blockchain_transaction_hash
+           FROM journey_events
+           WHERE ewaste_item_id = $1
+           ORDER BY occurred_at ASC`,
           [item.id]
         );
-        if (certRes.rows.length > 0) {
-          const c = certRes.rows[0];
-          certificate = {
-            certificateNumber: c.certificate_number,
-            completionDate: c.completion_date,
-            totalProcessedWeightGrams: c.total_processed_weight_grams,
-            issuedAt: c.issued_at,
-            verificationHash: c.verification_hash,
-            recyclerFacility: c.recycler_facility || 'Registered Recycling Facility',
-            licenseReference: c.license_reference || null,
-          };
+
+        let materialYields = [];
+        if (['materials_recovered', 'recycled'].includes(item.current_status)) {
+          const yieldsRes = await client.query(
+            `SELECT material_type, quantity_grams
+             FROM material_recoveries
+             WHERE ewaste_item_id = $1
+             ORDER BY quantity_grams DESC`,
+            [item.id]
+          );
+          materialYields = yieldsRes.rows.map((row) => ({
+            materialType: row.material_type,
+            quantityGrams: row.quantity_grams,
+            purityPercentage: null,
+          }));
         }
+
+        let certificate = null;
+        if (item.current_status === 'recycled') {
+          const certRes = await client.query(
+            `SELECT rc.certificate_number, rc.completion_date, rc.total_processed_weight_grams,
+                    rc.created_at AS issued_at, rc.verification_hash,
+                    r.organization_name AS recycler_facility,
+                    r.registration_or_license_reference AS license_reference
+             FROM recycling_certificates rc
+             LEFT JOIN recyclers r ON rc.recycler_id = r.id
+             WHERE rc.ewaste_item_id = $1
+             LIMIT 1`,
+            [item.id]
+          );
+          if (certRes.rows.length > 0) {
+            const c = certRes.rows[0];
+            certificate = {
+              certificateNumber: c.certificate_number,
+              completionDate: c.completion_date,
+              totalProcessedWeightGrams: c.total_processed_weight_grams,
+              issuedAt: c.issued_at,
+              verificationHash: c.verification_hash,
+              recyclerFacility: c.recycler_facility || 'Registered Recycling Facility',
+              licenseReference: c.license_reference || null,
+            };
+          }
+        }
+        return { item, eventsRes, materialYields, certificate };
+      });
+
+      if (!publicData) {
+        return sendNotFound(res);
       }
+      const { item, eventsRes, materialYields, certificate } = publicData;
 
       // 5. Live on-chain receipt verification (never trust DB 'confirmed' alone)
       const blockchainSummary = {

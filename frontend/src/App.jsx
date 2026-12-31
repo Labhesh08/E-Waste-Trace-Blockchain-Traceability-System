@@ -12,6 +12,7 @@ const lazyPage = (loader, exportName) => React.lazy(() =>
 );
 
 const LandingPage = lazyPage(() => import('./pages/LandingPage'), 'LandingPage');
+const DemoPage = lazyPage(() => import('./pages/DemoPage'), 'DemoPage');
 const TrackPage = lazyPage(() => import('./pages/TrackPage'), 'TrackPage');
 const LoginPage = lazyPage(() => import('./pages/LoginPage'), 'LoginPage');
 const RegisterPage = lazyPage(() => import('./pages/RegisterPage'), 'RegisterPage');
@@ -95,6 +96,14 @@ export default function App() {
               element={
                 <PublicLayout>
                   <LandingPage />
+                </PublicLayout>
+              }
+            />
+            <Route
+              path="/demo"
+              element={
+                <PublicLayout>
+                  <DemoPage />
                 </PublicLayout>
               }
             />

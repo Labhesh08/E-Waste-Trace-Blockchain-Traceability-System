@@ -153,6 +153,11 @@ export function LoginPage() {
               </Link>
             </div>
             <div>
+              <Link to="/demo" className="text-[#087F8C] hover:text-[#164E57] font-semibold">
+                Explore guided demo &amp; 6 role workspaces &rarr;
+              </Link>
+            </div>
+            <div>
               <Link to="/track" className="text-[#64748B] hover:text-[#164E57]">
                 Track a device without signing in
               </Link>
